@@ -8,6 +8,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { UpdateBanner } from "@/components/UpdateBanner";
 import { SignedInServices } from "@/hooks/SignedInServices";
 import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
@@ -74,6 +75,7 @@ function RootNavigator() {
           <Stack.Screen name="room/[id]" options={{ gestureEnabled: false, contentStyle: { backgroundColor: "#1E0D16" } }} />
         </Stack.Protected>
       </Stack>
+      <UpdateBanner />
     </>
   );
 }
