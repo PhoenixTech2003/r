@@ -1,0 +1,12 @@
+# Chat and notifications
+
+## Room chat
+
+- `convex/messages.ts`. Messages are kept with the room. People can delete their own messages (long press), and the host can clear the room's chat (`messages.clear`).
+- Typing `@` in `ChatSheet` lists the people in the room. Mentions are saved as profile ids, so they're highlighted and can trigger a push.
+
+## Push notifications
+
+- `convex/notify.ts` sends through the Expo Push API. Tokens are stored per device in `pushTokens`.
+- Events: friend request received, friend request accepted, room invite, game started (to pending invitees), @mention while away from the room, you're now the host, and friend came online (only to people who turned it on in settings).
+- Each push carries a `data.type`. `SignedInServices` opens the matching screen when the notification is tapped.

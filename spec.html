@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R — Product spec v1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gloock&family=Figtree:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Core palette */
+    --peony: #FBEDEC;
+    --blush: #F4D3D6;
+    --oxblood: #4A1024;
+    --rosewood: #D6455F;
+    --lilac: #B7A3DD;
+    --candle: #F2C46D;
+    /* Night (dark theme) */
+    --night: #1E0D16;
+    --velvet: #331A27;
+    --moonlit: #F6DDE2;
+    /* Category accents */
+    --c-fun: #F2C46D;
+    --c-memories: #B7A3DD;
+    --c-know: #A9C7A4;
+    --c-love: #E8707F;
+    --c-dreams: #8FA8D8;
+    --c-values: #D9B99B;
+    --c-comms: #8CC5C0;
+    --c-romance: #7A1734;
+
+    --ink: var(--oxblood);
+    --ink-soft: #7A4A5A;
+    --rule: #E9C3C8;
+
+    --display: "Gloock", Georgia, serif;
+    --body: "Figtree", system-ui, sans-serif;
+
+    --s1: .25rem; --s2: .5rem; --s3: .75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem; --s7: 3rem; --s8: 4.5rem; --s9: 7rem;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--peony);
+    color: var(--ink);
+    font: 400 1.0625rem/1.6 var(--body);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--rosewood); outline-offset: 3px; border-radius: 4px; }
+
+  h1, h2, h3 { font-family: var(--display); font-weight: 400; line-height: 1.1; margin: 0; }
+  h2 { font-size: clamp(2rem, 4vw, 2.75rem); margin-bottom: var(--s5); }
+  h3 { font-size: 1.375rem; margin-bottom: var(--s2); }
+  p { margin: 0 0 var(--s4); max-width: 66ch; }
+  code { font-size: .92em; background: var(--blush); padding: .1em .35em; border-radius: 4px; }
+  .lede { font-size: 1.25rem; line-height: 1.55; color: var(--ink-soft); max-width: 52ch; }
+  .note { color: var(--ink-soft); font-size: .95rem; }
+  .assumed { font-size: .8rem; font-weight: 600; color: var(--rosewood); white-space: nowrap; }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--s7);
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: var(--s8) var(--s6) var(--s9);
+    min-height: min(88vh, 760px);
+  }
+  .wordmark {
+    font-family: var(--display);
+    font-size: clamp(9rem, 22vw, 16rem);
+    line-height: .8;
+    color: var(--oxblood);
+    margin: 0 0 var(--s5);
+    letter-spacing: -.02em;
+  }
+  .hero h1 { font-size: clamp(1.75rem, 3vw, 2.4rem); margin-bottom: var(--s4); max-width: 18ch; }
+  .meta { margin-top: var(--s6); font-size: .95rem; color: var(--ink-soft); }
+  .meta span { display: inline-block; margin-right: var(--s5); }
+
+  .deck { position: relative; height: 430px; }
+  .qcard {
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 290px; height: 390px;
+    margin: -195px 0 0 -145px;
+    border-radius: 28px;
+    padding: var(--s6) var(--s5);
+    display: flex; flex-direction: column; justify-content: space-between;
+    box-shadow: 0 30px 60px -30px rgba(74, 16, 36, .55);
+    transition: transform .9s cubic-bezier(.2, .8, .2, 1);
+  }
+  .qcard .cat { font-weight: 600; font-size: .95rem; }
+  .qcard .q { font-family: var(--display); font-size: 1.6rem; line-height: 1.2; }
+  .qcard .hint { font-size: .85rem; opacity: .75; }
+  .qcard.c1 { background: var(--c-romance); color: var(--moonlit); transform: rotate(-11deg) translate(-70px, 14px); }
+  .qcard.c2 { background: var(--lilac); color: var(--oxblood); transform: rotate(7deg) translate(64px, 4px); }
+  .qcard.c3 { background: var(--candle); color: var(--oxblood); transform: rotate(-1.5deg); }
+  @media (prefers-reduced-motion: no-preference) {
+    .deck:not(.fanned) .qcard { transform: rotate(0) translate(0, 0); }
+  }
+
+  /* ---------- Layout ---------- */
+  .layout {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: var(--s7);
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 var(--s6) var(--s9);
+  }
+  nav.toc { position: sticky; top: var(--s6); align-self: start; font-size: .95rem; }
+  nav.toc ol { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--rule); }
+  nav.toc a { display: block; padding: var(--s1) var(--s4); text-decoration: none; color: var(--ink-soft); }
+  nav.toc a:hover { color: var(--ink); }
+
+  main section { padding: var(--s8) 0 0; scroll-margin-top: var(--s4); }
+  main section:first-child { padding-top: 0; }
+
+  /* ---------- Palette ---------- */
+  .swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4); margin-bottom: var(--s6); }
+  .swatch { border-radius: 18px; padding: var(--s5) var(--s4) var(--s4); min-height: 150px; display: flex; flex-direction: column; justify-content: flex-end; }
+  .swatch b { font-family: var(--display); font-weight: 400; font-size: 1.35rem; }
+  .swatch small { display: block; font-size: .85rem; opacity: .85; }
+  .swatch.bordered { box-shadow: inset 0 0 0 1px var(--rule); }
+
+  .night-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 18px; overflow: hidden; margin-bottom: var(--s6); }
+  .night-strip div { padding: var(--s5) var(--s4); min-height: 110px; display: flex; flex-direction: column; justify-content: flex-end; }
+  .night-strip b { font-family: var(--display); font-weight: 400; font-size: 1.2rem; }
+  .night-strip small { font-size: .85rem; opacity: .85; }
+
+  .usage { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s7); align-items: start; }
+  .usage ul { margin: 0; padding-left: 1.1rem; }
+  .usage li { margin-bottom: var(--s2); max-width: 60ch; }
+
+  /* Phone mock */
+  .phone {
+    width: 270px; height: 560px;
+    border-radius: 42px;
+    background: var(--night);
+    padding: 14px;
+    box-shadow: 0 0 0 8px #2b1520, 0 40px 80px -40px rgba(30, 13, 22, .8);
+    display: flex; flex-direction: column; gap: 10px;
+    color: var(--moonlit);
+    font-size: .8rem;
+  }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tile { height: 92px; border-radius: 16px; position: relative; display: grid; place-items: center; font-family: var(--display); font-size: 1.6rem; }
+  .tile:nth-child(1) { background: linear-gradient(160deg, #6b2a45, #3a1426); }
+  .tile:nth-child(2) { background: linear-gradient(160deg, #4b3a6e, #2a1d3c); }
+  .tile i { position: absolute; left: 8px; bottom: 6px; font-style: normal; font-family: var(--body); font-size: .7rem; opacity: .9; }
+  .mini-card { flex: 1; background: var(--c-love); color: var(--oxblood); border-radius: 22px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; }
+  .mini-card .q { font-family: var(--display); font-size: 1.15rem; line-height: 1.25; }
+  .dots { display: flex; gap: 5px; justify-content: center; }
+  .dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--velvet); }
+  .dots span.on { background: var(--rosewood); width: 16px; border-radius: 3px; }
+  .chat { background: var(--velvet); border-radius: 14px; padding: 8px 10px; line-height: 1.4; }
+  .chat .at { color: var(--candle); font-weight: 600; }
+  .controls { display: flex; justify-content: space-around; padding: 4px 0 2px; }
+  .controls span { width: 38px; height: 38px; border-radius: 50%; background: var(--velvet); display: grid; place-items: center; font-size: .65rem; }
+  .controls span.end { background: var(--rosewood); color: #fff; }
+
+  /* ---------- Categories ---------- */
+  .cats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); }
+  .cat-card { border-radius: 22px; padding: var(--s5) var(--s4); min-height: 280px; display: flex; flex-direction: column; color: var(--oxblood); }
+  .cat-card h3 { font-size: 1.3rem; }
+  .cat-card p { font-size: .9rem; margin-bottom: var(--s4); }
+  .cat-card blockquote { margin: auto 0 0; font-family: var(--display); font-size: 1.05rem; line-height: 1.3; }
+  .cat-card small { display: block; margin-top: var(--s3); font-size: .78rem; opacity: .8; }
+
+  .rules { margin-top: var(--s6); padding-left: 1.1rem; }
+  .rules li { margin-bottom: var(--s2); max-width: 70ch; }
+
+  /* ---------- Flow ---------- */
+  .flow { list-style: none; counter-reset: step; padding: 0; margin: 0; max-width: 72ch; }
+  .flow li { counter-increment: step; position: relative; padding: 0 0 var(--s5) 3.25rem; border-left: 2px solid var(--rule); margin-left: 1rem; }
+  .flow li:last-child { border-left-color: transparent; }
+  .flow li::before {
+    content: counter(step);
+    position: absolute; left: -1.05rem; top: -.1rem;
+    width: 2rem; height: 2rem; border-radius: 50%;
+    background: var(--oxblood); color: var(--peony);
+    display: grid; place-items: center;
+    font-family: var(--display); font-size: 1rem;
+  }
+  .flow strong { display: block; font-weight: 600; }
+
+  /* ---------- Features ---------- */
+  details.feature { border-top: 1px solid var(--rule); }
+  details.feature:last-of-type { border-bottom: 1px solid var(--rule); }
+  details.feature summary {
+    list-style: none; cursor: pointer;
+    display: flex; justify-content: space-between; align-items: baseline; gap: var(--s4);
+    padding: var(--s4) 0;
+  }
+  details.feature summary::-webkit-details-marker { display: none; }
+  details.feature summary h3 { margin: 0; }
+  details.feature summary span { margin-left: auto; color: var(--ink-soft); font-size: .95rem; text-align: right; }
+  details.feature summary::after { content: "+"; font-family: var(--display); font-size: 1.5rem; color: var(--rosewood); transition: transform .25s; }
+  details.feature[open] summary::after { transform: rotate(45deg); }
+  .feature-body { padding: 0 0 var(--s5); max-width: 72ch; }
+  .feature-body ul { margin: 0 0 var(--s4); padding-left: 1.1rem; }
+  .feature-body li { margin-bottom: var(--s1); }
+  .done { background: var(--blush); border-radius: 12px; padding: var(--s3) var(--s4); font-size: .95rem; }
+  .done b { font-weight: 600; }
+
+  /* ---------- Tables ---------- */
+  table { border-collapse: collapse; width: 100%; font-size: .97rem; }
+  th, td { text-align: left; padding: var(--s3) var(--s4) var(--s3) 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-weight: 600; }
+  td:first-child { font-weight: 500; white-space: nowrap; }
+  .tbl-wrap { overflow-x: auto; }
+
+  .model { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s5) var(--s6); }
+  .model div b { font-family: var(--display); font-weight: 400; font-size: 1.15rem; display: block; margin-bottom: var(--s1); }
+  .model div span { font-size: .92rem; color: var(--ink-soft); }
+
+  .plain { padding-left: 1.1rem; max-width: 72ch; }
+  .plain li { margin-bottom: var(--s2); }
+
+  .questions { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
+  .questions li { background: var(--oxblood); color: var(--peony); border-radius: 18px; padding: var(--s5); }
+  .questions li b { font-family: var(--display); font-weight: 400; font-size: 1.2rem; display: block; margin-bottom: var(--s2); }
+  .questions li span { font-size: .95rem; opacity: .85; }
+
+  footer { max-width: 1180px; margin: 0 auto; padding: var(--s6); color: var(--ink-soft); font-size: .9rem; border-top: 1px solid var(--rule); }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 980px) {
+    .hero { grid-template-columns: 1fr; min-height: auto; padding-bottom: var(--s8); }
+    .deck { height: 440px; }
+    .layout { grid-template-columns: 1fr; }
+    nav.toc { display: none; }
+    .cats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .usage { grid-template-columns: 1fr; }
+    .phone { margin: 0 auto; }
+    .model { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 600px) {
+    body { font-size: 1rem; }
+    .hero, .layout { padding-left: var(--s4); padding-right: var(--s4); }
+    .swatches, .night-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cats, .model, .questions { grid-template-columns: 1fr; }
+    .qcard { width: 240px; height: 330px; margin: -165px 0 0 -120px; }
+    .qcard .q { font-size: 1.35rem; }
+    .qcard.c1 { transform: rotate(-9deg) translate(-40px, 12px); }
+    .qcard.c2 { transform: rotate(6deg) translate(40px, 4px); }
+    .deck { height: 380px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div>
+    <p class="wordmark" aria-hidden="true">R</p>
+    <h1>Questions that bring two people closer</h1>
+    <p class="lede">A live game room for couples and friends, up to four people: face to face over video, one AI-generated question at a time, with the host guiding everyone through a shared deck.</p>
+    <p class="meta"><span>Product spec v1.2</span><span>4 November 2026</span><span>Source: Notes › Me › R › Spec</span></p>
+  </div>
+  <div class="deck" id="deck" aria-label="Sample question cards">
+    <div class="qcard c1"><span class="cat">Romance &amp; Intimacy</span><p class="q">What kind of affection helps you feel closest to me?</p><span class="hint">Talk it through together</span></div>
+    <div class="qcard c2"><span class="cat">Our Memories</span><p class="q">What's a small moment we've shared that you wish you could experience again?</p><span class="hint">Talk it through together</span></div>
+    <div class="qcard c3"><span class="cat">Fun &amp; Random</span><p class="q">If we had to enter a competition together, what would we have the best chance of winning?</p><span class="hint">Talk it through together</span></div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="toc" aria-label="Contents">
+    <ol>
+      <li><a href="#overview">Overview</a></li>
+      <li><a href="#palette">Color scheme</a></li>
+      <li><a href="#categories">Question categories</a></li>
+      <li><a href="#flow">User flow</a></li>
+      <li><a href="#features">Features</a></li>
+      <li><a href="#stack">Tech stack</a></li>
+      <li><a href="#data">Data model</a></li>
+      <li><a href="#nfr">Quality bar</a></li>
+      <li><a href="#milestones">Milestones</a></li>
+      <li><a href="#open">Open questions</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <section id="overview">
+      <h2>Overview</h2>
+      <p>R is a relationship-building mobile app. The long-term goal is an online relationship-gaming platform with several games. The first release ships one: players join a live room with video, voice and chat, then answer AI-generated questions from a chosen category, with the host swiping through them as a shared card deck. Nobody types or records answers: the players simply talk each question through.</p>
+      <p>It launches on iOS and Android. The code lives in a monorepo from day one so a web app can be added later, sharing the same backend and logic.</p>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Decision</th><th>Choice</th></tr></thead>
+        <tbody>
+          <tr><td>Platforms</td><td>iOS and Android at launch. A web app may follow.</td></tr>
+          <tr><td>Repository</td><td>pnpm monorepo</td></tr>
+          <tr><td>Sign-in</td><td>Better Auth: email and password, Google, Apple</td></tr>
+          <tr><td>Room size</td><td>Up to 4 people, host included</td></tr>
+          <tr><td>Host leaves</td><td>Deck control passes to the next person who joined</td></tr>
+          <tr><td>Deck length</td><td>Set by the host: 10 questions by default, 20 at most</td></tr>
+          <tr><td>Deck control</td><td>Only the host moves the deck</td></tr>
+          <tr><td>Answering</td><td>Talked through out loud. Nothing is typed or recorded.</td></tr>
+          <tr><td>Categories</td><td>One per room, or a saved custom game that mixes several</td></tr>
+          <tr><td>Intimacy</td><td>Suggestive by default, with an opt-in 18+ mode</td></tr>
+          <tr><td>Safety</td><td>Block and report</td></tr>
+          <tr><td>Themes</td><td>Light and dark, following the phone. Rooms are always dark.</td></tr>
+          <tr><td>Chat history</td><td>Kept with the room. Members delete their own messages, and the host can clear the chat.</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note" style="margin-top:var(--s5)">Items marked <span class="assumed">assumed</span> were added to fill gaps in the original note. Confirm or change them before building.</p>
+    </section>
+
+    <section id="palette">
+      <h2>Color scheme</h2>
+      <p>The palette takes its cues from an evening at home with someone you love: peony-pink paper, oxblood ink, a rosewood glow for actions, and lilac and candlelight for warmth. It's romantic without being sugary. The deep oxblood keeps it grown-up, and the category colors give each card its own mood.</p>
+
+      <div class="swatches">
+        <div class="swatch bordered" style="background:var(--peony)"><b>Peony</b><small>#FBEDEC · app background</small></div>
+        <div class="swatch" style="background:var(--blush)"><b>Blush</b><small>#F4D3D6 · surfaces, sheets, inputs</small></div>
+        <div class="swatch" style="background:var(--oxblood);color:var(--peony)"><b>Oxblood</b><small>#4A1024 · text, primary buttons</small></div>
+        <div class="swatch" style="background:var(--rosewood);color:#fff"><b>Rosewood</b><small>#D6455F · actions, live state, end call</small></div>
+        <div class="swatch" style="background:var(--lilac)"><b>Lilac</b><small>#B7A3DD · presence, secondary accents</small></div>
+        <div class="swatch" style="background:var(--candle)"><b>Candle</b><small>#F2C46D · @mentions, highlights, badges</small></div>
+      </div>
+
+      <h3>Night theme for game rooms</h3>
+      <p>The rest of the app follows the phone's light or dark setting. Game rooms always use these night colors, because video looks best on a dark frame.</p>
+      <div class="night-strip">
+        <div style="background:var(--night);color:var(--moonlit)"><b>Night plum</b><small>#1E0D16 · room background</small></div>
+        <div style="background:var(--velvet);color:var(--moonlit)"><b>Velvet</b><small>#331A27 · chat, controls</small></div>
+        <div style="background:var(--moonlit);color:var(--night)"><b>Moonlit</b><small>#F6DDE2 · text on night</small></div>
+      </div>
+
+      <div class="usage">
+        <div>
+          <h3>How the colors are used</h3>
+          <ul>
+            <li>Oxblood on Peony is the default pairing for text (contrast above 12:1).</li>
+            <li>Rosewood is kept for things that act or are live: the main button in a flow, the live indicator, ending a call. It's never used for body text.</li>
+            <li>Candle means "this is about you": @mentions, unread badges, new invites.</li>
+            <li>Lilac shows who's here: presence dots, online friends, member avatars.</li>
+            <li>Each question category has its own card color (below). The card is the only large block of color on screen, so the question gets all the attention.</li>
+            <li>Corners are generous on cards (28px) and medium on surfaces (16px). Buttons are pill-shaped.</li>
+          </ul>
+          <h3 style="margin-top:var(--s5)">Type</h3>
+          <p>Gloock, a warm high-contrast serif, is used for questions and headings, because the question is the emotional center of the app. Figtree is used for interface text. In React Native, load both with <code>expo-font</code>.</p>
+        </div>
+        <div class="phone" aria-label="Mockup of the game room screen">
+          <div class="tiles"><div class="tile">T<i>Thoko · you</i></div><div class="tile">C<i>Chi</i></div></div>
+          <div class="mini-card"><span style="font-weight:600;font-size:.75rem">Love &amp; Appreciation · 4 of 10</span><p class="q">What's something I do that makes you feel appreciated, even if I don't realise it?</p><span style="font-size:.7rem;opacity:.75">Thoko is hosting · talk it through</span></div>
+          <div class="dots"><span></span><span></span><span></span><span class="on"></span><span></span><span></span></div>
+          <div class="chat"><span class="at">@Chi</span> okay this one's yours first 😄</div>
+          <div class="controls"><span>Mic</span><span>Cam</span><span>Chat</span><span class="end">End</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="categories">
+      <h2>Question categories</h2>
+      <div class="cats">
+        <article class="cat-card" style="background:var(--c-fun)"><h3>Fun &amp; Random</h3><p>Playful, imaginative questions that get people laughing and talking easily.</p><blockquote>“If we had to enter a competition together, what would we have the best chance of winning?”</blockquote><small>#F2C46D</small></article>
+        <article class="cat-card" style="background:var(--c-memories)"><h3>Our Memories</h3><p>Shared experiences, first impressions, meaningful moments.</p><blockquote>“What's a small moment we've shared that you wish you could experience again?”</blockquote><small>#B7A3DD</small></article>
+        <article class="cat-card" style="background:var(--c-know)"><h3>Getting to Know You</h3><p>Everyday preferences, personality, habits, interests.</p><blockquote>“What's something you enjoy that you wish people asked you about more often?”</blockquote><small>#A9C7A4</small></article>
+        <article class="cat-card" style="background:var(--c-love)"><h3>Love &amp; Appreciation</h3><p>Feeling loved, showing affection, appreciating each other.</p><blockquote>“What's something I do that makes you feel appreciated, even if I don't realise it?”</blockquote><small>#E8707F</small></article>
+        <article class="cat-card" style="background:var(--c-dreams)"><h3>Dreams &amp; the Future</h3><p>Personal ambitions, shared hopes, things to look forward to.</p><blockquote>“What's something you'd love us to experience together that we haven't talked about yet?”</blockquote><small>#8FA8D8</small></article>
+        <article class="cat-card" style="background:var(--c-values)"><h3>Values &amp; Beliefs</h3><p>Principles, faith, family traditions, what matters most.</p><blockquote>“What's a lesson from your upbringing that still influences how you live today?”</blockquote><small>#D9B99B</small></article>
+        <article class="cat-card" style="background:var(--c-comms)"><h3>Communication &amp; Support</h3><p>Emotional needs, handling disagreements, supporting each other.</p><blockquote>“After a difficult day, how would you like me to show up for you?”</blockquote><small>#8CC5C0</small></article>
+        <article class="cat-card" style="background:var(--c-romance);color:var(--moonlit)"><h3>Romance &amp; Intimacy</h3><p>Attraction, romantic gestures, comfort, boundaries, closeness.</p><blockquote>“What kind of affection helps you feel closest to me?”</blockquote><small>#7A1734</small></article>
+      </div>
+
+      <h3 style="margin-top:var(--s7)">Rules for generating questions</h3>
+      <ul class="rules">
+        <li>Each category's description and sample question go into the prompt to set the tone.</li>
+        <li>Questions are open-ended (never yes/no), one sentence, and written to each other ("you", "we", "us").</li>
+        <li>No repeats within a room. Questions the same pair has seen recently are filtered out.</li>
+        <li>By default, Romance &amp; Intimacy stays suggestive: emotional and physical closeness and boundaries, not sexual content.</li>
+        <li>An opt-in 18+ mode allows more intimate questions. It uses its own prompt rules, and graphic sexual content is never allowed. See the 18+ mode feature below.</li>
+        <li>The whole deck (10 questions by default, 20 at most) is generated in one request when the room starts.</li>
+        <li>A standard room uses one category. In a custom game, questions are spread across the chosen categories so no single one dominates. <span class="assumed">assumed</span></li>
+      </ul>
+    </section>
+
+    <section id="flow">
+      <h2>User flow</h2>
+      <ol class="flow">
+        <li><strong>Sign up and set up a profile</strong>Display name and avatar.</li>
+        <li><strong>Add friends</strong>Search by username or share an invite link. Once the other person accepts, you're friends.</li>
+        <li><strong>Create a game room</strong>Pick one category, or create a custom game that mixes several. Choose how many questions to play (10 by default, up to 20). Invite up to 3 friends. They get a push notification.</li>
+        <li><strong>Join the room</strong>Accept the invite. Video and mic connect, and everyone can see who's here.</li>
+        <li><strong>Play</strong>Everyone sees the same card and talks it through out loud. When the group is ready, the host swipes to the next card and the deck moves for everyone. The host can also go back to any earlier card. The call stays connected the whole time.</li>
+        <li><strong>Chat while you play</strong>Type in the room chat and use @ to tag someone. They're highlighted, and get notified if the app is in the background.</li>
+        <li><strong>End the room</strong>The game ends after the last card, or earlier if the host ends it. The session and its chat are saved to your history.</li>
+      </ol>
+    </section>
+
+    <section id="features">
+      <h2>Features</h2>
+
+      <details class="feature" open>
+        <summary><h3>Live video and voice</h3><span>Agora</span></summary>
+        <div class="feature-body">
+          <ul>
+            <li>Each room uses one Agora channel. The call is managed by the room screen, outside the card deck, so swiping never interrupts audio or video.</li>
+            <li>Controls: mute and unmute, camera on and off, flip camera, leave.</li>
+            <li>Agora tokens are created in a Convex Node action from the App ID and certificate. They're never created on the device.</li>
+            <li>Covers camera and mic permissions, reconnecting after a network drop, and keeping audio running in the background on iOS.</li>
+            <li><code>react-native-agora</code> needs an Expo development build. It doesn't run in Expo Go.</li>
+          </ul>
+          <p class="done"><b>Done when</b> two devices in the same room can see and hear each other, and swiping through 20 cards back and forth causes no audio or video interruption.</p>
+        </div>
+      </details>
+
+      <details class="feature">
+        <summary><h3>Game room invites</h3><span>Push and deep link</span></summary>
+        <div class="feature-body">
+          <ul>
+            <li>The host invites friends when creating the room or while it's live.</li>
+            <li>A room holds up to 4 people, host included. Once it's full, more invites can't be sent, and an invitee who taps an old invite is told the room is full.</li>
+            <li>An invite is pending, accepted, declined or expired. It stays valid until the room ends, as long as there's space.</li>
+            <li>Invitees get a push notification, plus an in-app banner if the app is open.</li>
+            <li>The deep link <code>r://room/{id}</code> opens the room directly.</li>
+          </ul>
+          <p class="done"><b>Done when</b> tapping the notification lands the invitee in the live room with the call connected.</p>
+        </div>
+      </details>
+
+      <details class="feature">
+        <summary><h3>Card deck</h3><span>Swipe forward, go back</span></summary>
+        <div class="feature-body">
+          <ul>
+            <li>Each room has a shared deck: an ordered list of questions plus a <code>currentIndex</code>, kept in sync through Convex.</li>
+            <li>Only the host can swipe. Other players see the same card but can't move the deck, and the backend rejects any move that isn't from the host.</li>
+            <li>There's no answer to type or submit. The group talks it through, and the host swipes forward when they're ready. That marks the card as answered and shows the next one.</li>
+            <li>The host can swipe back, or open the deck overview, to return to any answered card.</li>
+            <li>The deck has the number of questions the host chose (10 by default, 20 at most). The last card offers to end the game.</li>
+            <li>If the host leaves, deck control passes to the next person who joined. That person gets a notification.</li>
+            <li>Animations use <code>react-native-gesture-handler</code> and <code>react-native-reanimated</code>.</li>
+          </ul>
+          <p class="done"><b>Done when</b> the host's swipe shows on every other device within about 300 ms, other players can't move the deck, answered cards can be revisited, and the call stays up the whole time.</p>
+        </div>
+      </details>
+
+      <details class="feature">
+        <summary><h3>Question generation</h3><span>DeepSeek through the Convex Agent component</span></summary>
+        <div class="feature-body">
+          <ul>
+            <li>Uses <code>@convex-dev/agent</code> with DeepSeek as the model, through the AI SDK's DeepSeek provider.</li>
+            <li>Runs as a Convex action when the room starts, generating the whole deck in one request.</li>
+            <li>Input: the room's category (or categories, for a custom game), deck size, whether 18+ mode is on, recently used questions. Output: <code>{ questions: [{ text, category }] }</code>, checked against a schema before saving.</li>
+            <li>If DeepSeek fails or is slow, the room uses a hand-written set of questions per category stored in the database.</li>
+          </ul>
+          <p class="done"><b>Done when</b> the first card appears within 3 seconds (or the stored set is used), with no duplicates in the room.</p>
+        </div>
+      </details>
+
+      <details class="feature">
+        <summary><h3>18+ mode</h3><span>More intimate questions, opt-in</span></summary>
+        <div class="feature-body">
+          <ul>
+            <li>Off by default. A user turns it on in settings after confirming they're 18 or older.</li>
+            <li>The host can switch it on for a room only if every person in the room has turned it on. If someone without it joins, the room goes back to standard questions.</li>
+            <li>It changes the Romance &amp; Intimacy prompt to allow more intimate questions. Graphic sexual content is never allowed, in any mode.</li>
+            <li>Rooms in 18+ mode show a small marker so everyone knows which mode they're in.</li>
+            <li>Store risk: the App Store and Play Store age ratings and review notes must say this content exists. The rating will likely be 17+ (iOS) and Mature (Android).</li>
+          </ul>
+          <p class="done"><b>Done when</b> 18+ questions appear only in rooms where every member has opted in, and turning the mode off returns the next generated deck to standard questions.</p>
+        </div>
+      </details>
+
+      <details class="feature">
+        <summary><h3>Custom games</h3><span>Mix your own categories</span></summary>
+        <div class="feature-body">
+          <ul>
+            <li>A standard room uses one category, picked when the room is created.</li>
+            <li>A custom game lets the host pick two or more categories to mix in one deck.</li>
+            <li>Custom games are named and saved (for example "Date night") so they can be played again later.</li>
+            <li>Each card still shows its own category color, so players can see which category a question comes from.</li>
+          </ul>
+          <p class="done"><b>Done when</b> a host can pick several categories, start the room, and get a deck that mixes questions from all of them.</p>
+        </div>
+      </details>
+
+      <details class="feature">
+        <summary><h3>Friends and safety</h3><span>Requests, online status, block and report</span></summary>
+        <div class="feature-body">
+          <ul>
+            <li>Search by username. Send, accept, decline or cancel a friend request.</li>
+            <li>Remove a friend.</li>
+            <li>Block someone: they disappear from search and your friends list, and can't send you friend requests or invites.</li>
+            <li>Report someone from their profile or from a chat message. Reports are saved for review.</li>
+            <li>The friends list shows who's online, through Presence.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="feature">
+        <summary><h3>Room chat with @mentions</h3><span>Convex Presence</span></summary>
+        <div class="feature-body">
+          <ul>
+            <li>Real-time messages, stored in Convex.</li>
+            <li>Typing @ opens a picker of the people currently in the room, from <code>@convex-dev/presence</code>.</li>
+            <li>Mentions are saved as user IDs, not just text, so they can be highlighted and trigger notifications.</li>
+            <li>The chat opens as a bottom sheet over the video and cards, never on a separate screen.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="feature">
+        <summary><h3>Push notifications</h3><span>Expo Notifications</span></summary>
+        <div class="feature-body">
+          <div class="tbl-wrap"><table>
+            <thead><tr><th>Event</th><th>Who gets it</th></tr></thead>
+            <tbody>
+              <tr><td>Friend request received</td><td>The person being added</td></tr>
+              <tr><td>Friend request accepted</td><td>The person who sent it</td></tr>
+              <tr><td>Room invite</td><td>The invitee</td></tr>
+              <tr><td>@mention while the app is in the background</td><td>The person tagged</td></tr>
+              <tr><td>A friend opened a room you're invited to</td><td>The invitee</td></tr>
+              <tr><td>You're now the host (the previous host left)</td><td>The new host</td></tr>
+              <tr><td>A friend came online</td><td>Their friends. Can be turned off in settings. <span class="assumed">assumed</span></td></tr>
+            </tbody>
+          </table></div>
+          <p style="margin-top:var(--s4)">Expo push tokens are stored per device and sent from a Convex action through the Expo Push API. Tapping a notification opens the matching screen.</p>
+        </div>
+      </details>
+
+      <details class="feature">
+        <summary><h3>Interface</h3><span>Screens and themes</span></summary>
+        <div class="feature-body">
+          <ul>
+            <li>Uses the palette and type above. Light and dark themes follow the phone's setting, and game rooms are always dark.</li>
+            <li>Screens: sign-in, home (start a game, online friends), category picker with a custom-game builder, room (video, cards, chat sheet), friends, notifications, profile.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="feature">
+        <summary><h3>Docs folder and agent.md</h3><span>Rule for every change</span></summary>
+        <div class="feature-body">
+          <ul>
+            <li>A <code>docs/</code> folder documents each feature or module as it's built.</li>
+            <li>Rule added to <code>agent.md</code>: “For every change, update the relevant file in <code>docs/</code> (or create one). Docs must stay in sync with the code.”</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section id="stack">
+      <h2>Tech stack</h2>
+      <div class="tbl-wrap"><table>
+        <tbody>
+          <tr><td>Repository</td><td>pnpm workspaces monorepo, with Turborepo for running tasks across packages</td></tr>
+          <tr><td>Mobile app</td><td>Expo (React Native) with TypeScript, a development build, and Expo Router. iOS and Android.</td></tr>
+          <tr><td>Sign-in</td><td>Better Auth, connected to Convex through the <code>@convex-dev/better-auth</code> component. Email and password, Google, and Apple.</td></tr>
+          <tr><td>Backend, database, realtime</td><td>Convex</td></tr>
+          <tr><td>AI</td><td><code>@convex-dev/agent</code> with DeepSeek</td></tr>
+          <tr><td>Presence</td><td><code>@convex-dev/presence</code></td></tr>
+          <tr><td>Video and audio</td><td>Agora (<code>react-native-agora</code>)</td></tr>
+          <tr><td>Push</td><td><code>expo-notifications</code> and the Expo Push API</td></tr>
+          <tr><td>Package manager</td><td>pnpm</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3 style="margin-top:var(--s6)">Monorepo layout <span class="assumed">assumed</span></h3>
+      <div class="model">
+        <div><b>apps/mobile</b><span>The Expo app for iOS and Android</span></div>
+        <div><b>apps/web</b><span>Reserved for a future web app. Not built in v1.</span></div>
+        <div><b>packages/backend</b><span>Convex functions, schema, Better Auth setup, the agent and presence components</span></div>
+        <div><b>packages/shared</b><span>Shared types, category definitions and colors, validation</span></div>
+        <div><b>docs/</b><span>Feature docs, kept up to date with every change</span></div>
+        <div><b>agent.md</b><span>Rules for coding agents, including the docs rule</span></div>
+      </div>
+    </section>
+
+    <section id="data">
+      <h2>Data model</h2>
+      <p class="note">First draft of the Convex tables. Better Auth keeps its own sign-in, account and session tables, and presence data is handled by the presence component.</p>
+      <div class="model">
+        <div><b>users</b><span>authUserId (Better Auth), name, username, avatarUrl, birthDate, adultModeOptIn, notifyFriendOnline, createdAt</span></div>
+        <div><b>friendships</b><span>userA, userB, status (pending, accepted), requestedBy</span></div>
+        <div><b>rooms</b><span>hostId, mode (standard, custom), categories[], customGameId?, questionLimit (default 10, max 20), adultMode, status (lobby, live, ended), agoraChannel, currentIndex, createdAt. 4 members at most.</span></div>
+        <div><b>roomMembers</b><span>roomId, userId, joinedAt, leftAt</span></div>
+        <div><b>invites</b><span>roomId, fromId, toId, status, expiresAt</span></div>
+        <div><b>questions</b><span>roomId, index, text, category, answeredAt (set when the host swipes past it)</span></div>
+        <div><b>customGames</b><span>ownerId, name, categories[], createdAt</span></div>
+        <div><b>blocks</b><span>blockerId, blockedId, createdAt</span></div>
+        <div><b>reports</b><span>reporterId, reportedId, messageId?, reason, status, createdAt</span></div>
+        <div><b>messages</b><span>roomId, authorId, body, mentions[userId], createdAt</span></div>
+        <div><b>pushTokens</b><span>userId, token, platform</span></div>
+        <div><b>fallbackQuestions</b><span>category, text</span></div>
+      </div>
+    </section>
+
+    <section id="nfr">
+      <h2>Quality bar</h2>
+      <ul class="plain">
+        <li><strong>Speed:</strong> card sync under 300 ms. First question under 3 seconds.</li>
+        <li><strong>Security:</strong> every Convex function checks the Better Auth session and that the user belongs to the room. Only the host can move the deck. The 4-person limit is enforced on the backend. Agora tokens are short-lived and limited to one channel.</li>
+        <li><strong>Privacy:</strong> calls are never recorded. Chat history is kept with the room. Members can delete their own messages, and the host can clear the room's chat.</li>
+        <li><strong>Safety:</strong> block and report are available everywhere other people appear. 18+ mode only works when every person in the room has confirmed their age and turned it on.</li>
+        <li><strong>Cost:</strong> one generation request per room, capped at 20 questions.</li>
+      </ul>
+    </section>
+
+    <section id="milestones">
+      <h2>Milestones</h2>
+      <ol class="flow">
+        <li><strong>Foundation</strong>pnpm monorepo, Expo development build, Convex, Better Auth sign-in and profiles, <code>docs/</code> and <code>agent.md</code>.</li>
+        <li><strong>Friends</strong>Friend requests, plus push notification setup.</li>
+        <li><strong>Rooms</strong>Create, invite, join (up to 4 people), plus Presence.</li>
+        <li><strong>Card deck</strong>Host-controlled swiping, fallback questions, then DeepSeek generation through the agent, then custom games.</li>
+        <li><strong>Video and voice</strong>Agora in rooms.</li>
+        <li><strong>Chat</strong>Room chat with @mentions.</li>
+        <li><strong>Polish</strong>Romantic interface and theming.</li>
+      </ol>
+    </section>
+
+    <section id="open">
+      <h2>Open questions</h2>
+      <p>Everything from the earlier rounds is decided (see the overview). These two came up while applying the answers:</p>
+      <ul class="questions">
+        <li><b>Reviewing reports</b><span>Who reviews reports, and where? A simple admin screen in the future web app, or alerts sent to an email address for now?</span></li>
+        <li><b>Age check for 18+ mode</b><span>Is a self-declared birth date enough, or is a stronger check needed?</span></li>
+      </ul>
+    </section>
+  </main>
+</div>
+
+<footer>R product spec v1.2, generated from the Spec note in Me › R. Proposed palette and anything marked “assumed” are open for review.</footer>
+
+<script>
+  const deck = document.getElementById('deck');
+  if (window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    requestAnimationFrame(() => setTimeout(() => deck.classList.add('fanned'), 250));
+  } else {
+    deck.classList.add('fanned');
+  }
+</script>
+</body>
+</html>

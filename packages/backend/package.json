@@ -1,0 +1,29 @@
+{
+  "name": "@r/backend",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "convex dev",
+    "typecheck": "tsc --noEmit -p convex"
+  },
+  "dependencies": {
+    "@ai-sdk/deepseek": "^3.0.79",
+    "@ai-sdk/provider": "^4.0.35",
+    "@ai-sdk/provider-utils": "^5.0.74",
+    "@better-auth/expo": "~1.7.16",
+    "@convex-dev/agent": "^0.7.9",
+    "@convex-dev/better-auth": "^0.13.0",
+    "@convex-dev/presence": "^0.4.0",
+    "@r/shared": "workspace:*",
+    "agora-token": "^2.0.7",
+    "ai": "^7.0.162",
+    "better-auth": "1.7.16",
+    "convex": "^1.49.0",
+    "convex-helpers": "^0.1.133",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "typescript": "~5.9.3"
+  }
+}

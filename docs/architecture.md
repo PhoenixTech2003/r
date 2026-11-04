@@ -1,0 +1,19 @@
+# Architecture
+
+- **App:** Expo Router, routes in `apps/mobile/src/app`. Three route groups are guarded in `src/app/_layout.tsx` with `Stack.Protected`:
+  - signed out: `welcome`, `sign-up`, `sign-in`
+  - signed in without a profile: `profile-setup`
+  - signed in with a profile: the `(tabs)` group (home, friends, alerts, you) and every other screen
+- **Backend:** Convex in `packages/backend/convex`. Three components are installed in `convex.config.ts`: Better Auth, Agent and Presence.
+- **Shared:** `packages/shared` holds the eight categories (names, colors, depth, sample questions), product limits (4 people, 10 questions by default, 20 at most) and both color themes.
+- The app imports the backend's generated `api` from `@r/backend/convex/_generated/api` (re-exported in `src/lib/api.ts`).
+
+## Data model
+
+See `packages/backend/convex/schema.ts`. Profiles are separate from Better Auth's own user table and are linked by `authId` (the Better Auth user id from the JWT subject).
+
+## Differences from the spec
+
+- Fallback questions live in code (`convex/fallback.ts`) instead of a `fallbackQuestions` table. It's easier to edit and review.
+- "Share invite link" shares your username instead of a link that auto-adds you as friends. Auto-friending needs invite codes, which aren't built yet.
+- Reports are stored in the `reports` table. There's no screen to review them yet (an open question in the spec).
