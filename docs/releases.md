@@ -12,6 +12,10 @@ EAS project: `@retr0265/r` (id in `apps/mobile/app.json` under `extra.eas.projec
 
 All profiles set `EXPO_PUBLIC_CONVEX_URL` / `EXPO_PUBLIC_CONVEX_SITE_URL`, because `.env` is git-ignored and never uploaded. They point at the dev Convex deployment (`necessary-raven-815`) until there's a production deployment.
 
+## Gradle memory
+
+`apps/mobile/plugins/withGradleMemory.js` raises Gradle to a 4 GB heap and 1 GB metaspace. Release builds compile native code for four CPU types, and Expo's defaults (2 GB / 512 MB) ran out of metaspace.
+
 ## OTA updates (`expo-updates`)
 
 - `runtimeVersion` uses the `fingerprint` policy. An update only reaches builds with the same native fingerprint, so changing native code or config (plugins, permissions, native packages) needs a new build, not an update.
@@ -23,7 +27,9 @@ All profiles set `EXPO_PUBLIC_CONVEX_URL` / `EXPO_PUBLIC_CONVEX_SITE_URL`, becau
 
 ```sh
 cd apps/mobile
-eas build --profile preview --platform android   # new native build
+eas build --profile preview --platform android   # new native build, in the cloud
+eas build --profile preview --platform android --local --output r-preview.apk   # or on this machine
+eas upload --platform android --build-path r-preview.apk   # share a local build
 eas update --channel preview --message "What changed"   # JS-only change
 ```
 
