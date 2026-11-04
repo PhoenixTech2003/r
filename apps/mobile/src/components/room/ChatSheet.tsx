@@ -1,10 +1,11 @@
 import { darkTheme, fonts, palette } from "@r/shared";
 import { useMutation, useQuery } from "convex/react";
 import { useMemo, useRef, useState } from "react";
-import { Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, TextInput, View } from "react-native";
+import { Alert, FlatList, KeyboardAvoidingView, Modal, Pressable, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api, type Id } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
+import { SkeletonMessages } from "../Skeleton";
 import { Avatar, IconButton, Text } from "../ui";
 
 type Member = { _id: Id<"profiles">; name: string; avatarUrl: string | null };
@@ -82,7 +83,7 @@ export function ChatSheet({
 
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={{ flex: 1, justifyContent: "flex-end" }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1, justifyContent: "flex-end" }} behavior="padding">
         <Pressable accessibilityLabel="Close chat" onPress={onClose} style={{ position: "absolute", inset: 0 }} />
         <View
           accessibilityViewIsModal
@@ -111,9 +112,13 @@ export function ChatSheet({
             onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
             contentContainerStyle={{ gap: 12, paddingBottom: 4 }}
             ListEmptyComponent={
-              <Text soft color={c.textSoft}>
-                Say hi, or tag someone with @.
-              </Text>
+              messages === undefined ? (
+                <SkeletonMessages />
+              ) : (
+                <Text soft color={c.textSoft}>
+                  Say hi, or tag someone with @.
+                </Text>
+              )
             }
             renderItem={({ item }) => (
               <Pressable

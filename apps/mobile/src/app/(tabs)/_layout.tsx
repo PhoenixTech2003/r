@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { useColors } from "@/theme/ThemeProvider";
 
 const TABS: { name: string; label: string; icon: IconName }[] = [
-  { name: "index", label: "Home", icon: "home" },
+  { name: "home", label: "Home", icon: "home" },
   { name: "friends", label: "Friends", icon: "users" },
   { name: "alerts", label: "Alerts", icon: "bell" },
   { name: "you", label: "You", icon: "user" },

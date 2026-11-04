@@ -1,6 +1,6 @@
 import { useMutation } from "convex/react";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, ScrollView, View } from "react-native";
 import { AvatarPicker, type PickedImage } from "@/components/AvatarPicker";
 import { Button, Field, Screen, Text } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -36,7 +36,7 @@ export default function ProfileSetup() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView contentContainerStyle={{ gap: 20, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
           <Text variant="title" style={{ marginTop: 12 }}>
             Set up your profile

@@ -3,7 +3,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Alert, View } from "react-native";
 import { Sheet } from "@/components/Sheet";
-import { Avatar, Button, Field, Loading, Screen, Text, TopBar } from "@/components/ui";
+import { Avatar, Button, Field, Screen, Text, TopBar } from "@/components/ui";
+import { Skeleton } from "@/components/Skeleton";
 import { api, type Id } from "@/lib/api";
 import { monthYear } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
@@ -19,7 +20,19 @@ export default function FriendProfile() {
   const [sheet, setSheet] = useState<"block" | "report" | null>(null);
   const [reason, setReason] = useState("");
 
-  if (profile === undefined) return <Loading />;
+  if (profile === undefined) {
+    return (
+      <Screen>
+        <TopBar onBack={() => router.back()} />
+        <View style={{ alignItems: "center", gap: 12 }} accessibilityLabel="Loading profile" accessible>
+          <Skeleton width={96} height={96} radius={48} />
+          <Skeleton width="50%" height={30} radius={10} />
+          <Skeleton width="70%" height={14} />
+        </View>
+        <Skeleton height={56} radius={28} style={{ marginTop: 8 }} />
+      </Screen>
+    );
+  }
   if (profile === null) {
     return (
       <Screen>
@@ -56,7 +69,7 @@ export default function FriendProfile() {
         </Text>
       </View>
       {profile.status === "accepted" ? (
-        <Button title="Invite to a game" onPress={() => router.push("/new-game")} />
+        <Button title="Invite to a game" onPress={() => router.push({ pathname: "/new-game", params: { invite: id } })} />
       ) : profile.status === "pending" && profile.requestedByMe ? (
         <Button title="Cancel request" kind="secondary" onPress={() => remove({ userId: id })} />
       ) : (

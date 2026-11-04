@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, ScrollView, Share, TextInput, View } from "react-native";
 import { FriendRow } from "@/components/FriendRow";
+import { SkeletonRows } from "@/components/Skeleton";
 import { Icon } from "@/components/Icon";
 import { Button, Screen, Text, TopBar } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -37,6 +38,7 @@ export default function AddFriend() {
         />
       </View>
       <ScrollView keyboardShouldPersistTaps="handled">
+        {q.trim().length >= 2 && results === undefined ? <SkeletonRows count={2} /> : null}
         {q.trim().length >= 2 && results?.length === 0 ? <Text soft>No one with that username.</Text> : null}
         {(results ?? []).map((p) => (
           <FriendRow

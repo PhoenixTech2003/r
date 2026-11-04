@@ -1,10 +1,11 @@
 import { CATEGORY_IDS, type CategoryId } from "@r/shared";
 import { useMutation, useQuery } from "convex/react";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, ScrollView, View } from "react-native";
 import { CategoryTile } from "@/components/category";
 import { Button, Field, Screen, Segmented, Text, Toggle, TopBar } from "@/components/ui";
+import { Skeleton } from "@/components/Skeleton";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { useColors } from "@/theme/ThemeProvider";
@@ -12,6 +13,8 @@ import { useColors } from "@/theme/ThemeProvider";
 export default function CustomMix() {
   const c = useColors();
   const saved = useQuery(api.customGames.list);
+  const { invite } = useLocalSearchParams<{ invite?: string }>();
+  const carry = invite ? { invite } : {};
   const create = useMutation(api.customGames.create);
   const removeGame = useMutation(api.customGames.remove);
   const [name, setName] = useState("");
@@ -28,7 +31,7 @@ export default function CustomMix() {
       const customGameId = save ? await create({ name: name || "My mix", categories: picked }) : undefined;
       router.push({
         pathname: "/game-settings",
-        params: { mode: "custom", categories: picked.join(","), customGameId, name: name || "Custom mix" },
+        params: { mode: "custom", categories: picked.join(","), customGameId, name: name || "Custom mix", ...carry },
       });
     } catch (e) {
       Alert.alert("Couldn't save your mix", errorMessage(e));
@@ -42,13 +45,19 @@ export default function CustomMix() {
       <TopBar title="New game" onBack={() => router.back()} />
       <Segmented
         value="custom"
-        onChange={(v) => v === "standard" && router.replace("/new-game")}
+        onChange={(v) => v === "standard" && router.replace({ pathname: "/new-game", params: carry })}
         options={[
           { value: "standard", label: "One category" },
           { value: "custom", label: "Custom mix" },
         ]}
       />
       <ScrollView contentContainerStyle={{ gap: 16, paddingBottom: 8 }} keyboardShouldPersistTaps="handled">
+        {saved === undefined ? (
+          <View style={{ flexDirection: "row", gap: 8 }} accessibilityLabel="Loading saved mixes" accessible>
+            <Skeleton width={110} height={44} radius={22} />
+            <Skeleton width={90} height={44} radius={22} />
+          </View>
+        ) : null}
         {saved && saved.length > 0 ? (
           <View style={{ gap: 8 }}>
             <Text variant="bodyStrong">Your saved mixes</Text>
@@ -61,7 +70,7 @@ export default function CustomMix() {
                   onPress={() =>
                     router.push({
                       pathname: "/game-settings",
-                      params: { mode: "custom", categories: g.categories.join(","), customGameId: g._id, name: g.name },
+                      params: { mode: "custom", categories: g.categories.join(","), customGameId: g._id, name: g.name, ...carry },
                     })
                   }
                   onLongPress={() =>

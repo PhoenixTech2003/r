@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, ScrollView, View } from "react-native";
 import { AvatarPicker } from "@/components/AvatarPicker";
+import { Skeleton } from "@/components/Skeleton";
 import { Button, Section, Segmented, Screen, Text, Toggle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
@@ -19,7 +20,28 @@ export default function You() {
   const update = useMutation(api.profiles.update);
   const uploadUrl = useMutation(api.profiles.generateAvatarUploadUrl);
   const [saving, setSaving] = useState(false);
-  if (!me) return null;
+  if (!me) {
+    return (
+      <Screen edges={["top"]}>
+        <View style={{ gap: 14 }} accessibilityLabel="Loading settings" accessible>
+          <Text variant="title" style={{ marginBottom: 6 }}>
+            Settings
+          </Text>
+          <Section>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+              <Skeleton width={72} height={72} radius={36} />
+              <View style={{ flex: 1, gap: 8 }}>
+                <Skeleton width="60%" height={20} />
+                <Skeleton width="40%" height={14} />
+              </View>
+            </View>
+          </Section>
+          <Skeleton height={120} radius={22} />
+          <Skeleton height={160} radius={22} />
+        </View>
+      </Screen>
+    );
+  }
 
   const toggleAdult = (on: boolean) => {
     if (!on) return setAdult({ on }).catch((e) => Alert.alert("Couldn't change 18+ mode", errorMessage(e)));

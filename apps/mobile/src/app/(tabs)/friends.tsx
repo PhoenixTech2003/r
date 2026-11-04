@@ -1,9 +1,11 @@
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import { router } from "expo-router";
 import { useState } from "react";
 import { ScrollView, TextInput, View } from "react-native";
 import { FriendRow } from "@/components/FriendRow";
 import { Icon } from "@/components/Icon";
+import { RequestActions } from "@/components/RequestActions";
+import { SkeletonRows } from "@/components/Skeleton";
 import { Button, EmptyState, IconButton, Screen, Text } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useColors } from "@/theme/ThemeProvider";
@@ -12,7 +14,6 @@ export default function Friends() {
   const c = useColors();
   const friends = useQuery(api.friends.list);
   const requests = useQuery(api.friends.incoming);
-  const respond = useMutation(api.friends.respond);
   const [filter, setFilter] = useState("");
   const shown = (friends ?? []).filter(
     (f) => !filter || f.name.toLowerCase().includes(filter.toLowerCase()) || f.username.includes(filter.toLowerCase()),
@@ -47,12 +48,7 @@ export default function Friends() {
                   name={r.name}
                   subtitle={`@${r.username}`}
                   avatarUrl={r.avatarUrl}
-                  right={
-                    <View style={{ flexDirection: "row", gap: 6 }}>
-                      <Button small title="Accept" onPress={() => respond({ friendshipId: r.friendshipId, accept: true })} />
-                      <Button small kind="secondary" title="Decline" onPress={() => respond({ friendshipId: r.friendshipId, accept: false })} />
-                    </View>
-                  }
+                  right={<RequestActions friendshipId={r.friendshipId} />}
                 />
               </View>
             ))}
@@ -63,6 +59,7 @@ export default function Friends() {
           <Text variant="bodyStrong" style={{ marginBottom: 4 }}>
             Your friends
           </Text>
+          {friends === undefined ? <SkeletonRows count={5} /> : null}
           {friends?.length === 0 ? (
             <EmptyState
               title="No friends yet"

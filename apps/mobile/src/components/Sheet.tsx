@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Modal, Pressable, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/theme/ThemeProvider";
 
@@ -8,7 +8,7 @@ export function Sheet({ open, onClose, children }: { open: boolean; onClose: () 
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: "flex-end" }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: "flex-end" }}>
         <Pressable accessibilityLabel="Close" onPress={onClose} style={{ position: "absolute", inset: 0, backgroundColor: "rgba(30,13,22,0.55)" }} />
         <View
           accessibilityViewIsModal
@@ -25,7 +25,7 @@ export function Sheet({ open, onClose, children }: { open: boolean; onClose: () 
           <View style={{ alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: c.rule }} />
           {children}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

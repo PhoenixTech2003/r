@@ -54,10 +54,9 @@ function RootNavigator() {
       <StatusBar style={isDark ? "light" : "dark"} />
       {hasProfile ? <SignedInServices profileId={profile._id} /> : null}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+        <Stack.Screen name="index" />
         <Stack.Protected guard={!isAuthenticated}>
-          <Stack.Screen name="welcome" />
-          <Stack.Screen name="sign-up" />
-          <Stack.Screen name="sign-in" />
+          <Stack.Screen name="(auth)" />
         </Stack.Protected>
         <Stack.Protected guard={isAuthenticated && !profile}>
           <Stack.Screen name="profile-setup" />

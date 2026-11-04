@@ -1,10 +1,12 @@
 import { CATEGORIES } from "@r/shared";
 import { useQuery } from "convex/react";
 import { router } from "expo-router";
-import { ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
+import { SkeletonRows } from "@/components/Skeleton";
 import { EmptyState, Screen, Text, TopBar } from "@/components/ui";
 import { api } from "@/lib/api";
 import { relativeDay } from "@/lib/dates";
+import { plural } from "@/lib/plural";
 
 export default function History() {
   const history = useQuery(api.rooms.history);
@@ -12,9 +14,15 @@ export default function History() {
     <Screen>
       <TopBar title="Game history" onBack={() => router.back()} />
       <ScrollView contentContainerStyle={{ gap: 14 }}>
+        {history === undefined ? <SkeletonRows count={5} leading="bar" /> : null}
         {history?.length === 0 ? <EmptyState title="No games yet" body="Finished games show up here." /> : null}
         {(history ?? []).map((g) => (
-          <View key={g.roomId} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <Pressable
+            key={g.roomId}
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: "/room/[id]", params: { id: g.roomId } })}
+            style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+          >
             <View style={{ width: 12, height: 44, borderRadius: 6, backgroundColor: CATEGORIES[g.categories[0] ?? "fun"].color }} />
             <View style={{ flex: 1 }}>
               <Text variant="bodyStrong">
@@ -22,10 +30,10 @@ export default function History() {
                 {g.with.length ? ` with ${g.with.join(", ")}` : ""}
               </Text>
               <Text variant="small" soft>
-                {g.questionsPlayed} of {g.questionLimit} questions, {relativeDay(g.endedAt)}, {Math.max(1, Math.round((g.endedAt - g.startedAt) / 60000))} min
+                {g.questionsPlayed} of {plural(g.questionLimit, "question")}, {relativeDay(g.endedAt)}, {Math.max(1, Math.round((g.endedAt - g.startedAt) / 60000))} min
               </Text>
             </View>
-          </View>
+          </Pressable>
         ))}
       </ScrollView>
     </Screen>

@@ -65,7 +65,7 @@
         "expo-image-picker",
         {
           "photosPermission": "R uses your photos so you can pick a profile picture.",
-          "microphonePermission": false
+          "microphonePermission": "R uses your microphone so people in your game can hear you."
         }
       ]
     ],

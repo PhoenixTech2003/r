@@ -3,9 +3,11 @@ import { useQuery } from "convex/react";
 import { router } from "expo-router";
 import { Pressable, ScrollView, View } from "react-native";
 import { Scene } from "@/components/category";
+import { Skeleton, SkeletonRows } from "@/components/Skeleton";
 import { Avatar, Button, Screen, Text } from "@/components/ui";
 import { api } from "@/lib/api";
 import { relativeDay } from "@/lib/dates";
+import { plural } from "@/lib/plural";
 import { useColors } from "@/theme/ThemeProvider";
 
 function greeting() {
@@ -29,10 +31,14 @@ export default function Home() {
     <Screen edges={["top"]} style={{ paddingHorizontal: 0 }}>
       <ScrollView contentContainerStyle={{ gap: 20, paddingHorizontal: 20, paddingBottom: 24 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text variant="title">
-            {greeting()}, {me?.name ?? ""}
-          </Text>
-          {me ? (
+          {me === undefined ? (
+            <Skeleton width="60%" height={34} radius={10} />
+          ) : (
+            <Text variant="title" numberOfLines={2} style={{ flex: 1, marginRight: 12 }}>
+              {greeting()}, {me?.name ?? ""}
+            </Text>
+          )}
+          {me === undefined ? <Skeleton width={44} height={44} radius={22} /> : me ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Your settings" onPress={() => router.push("/(tabs)/you")}>
               <Avatar id={me._id} name={me.name} url={me.avatarUrl} />
             </Pressable>
@@ -103,7 +109,16 @@ export default function Home() {
 
         <View style={{ gap: 10 }}>
           <Text variant="bodyStrong">Friends online</Text>
-          {online.length === 0 ? (
+          {friends === undefined ? (
+            <View style={{ flexDirection: "row", gap: 18 }} accessibilityLabel="Loading friends" accessible>
+              {[0, 1, 2].map((i) => (
+                <View key={i} style={{ alignItems: "center", gap: 6 }}>
+                  <Skeleton width={52} height={52} radius={26} />
+                  <Skeleton width={44} height={10} />
+                </View>
+              ))}
+            </View>
+          ) : online.length === 0 ? (
             <Text soft>
               {friends?.length ? "None of your friends are online right now." : "Add friends to play with them."}
             </Text>
@@ -135,9 +150,15 @@ export default function Home() {
               </Pressable>
             ) : null}
           </View>
+          {history === undefined ? <SkeletonRows count={3} leading="bar" /> : null}
           {history?.length === 0 ? <Text soft>Games you play show up here.</Text> : null}
           {(history ?? []).slice(0, 3).map((g) => (
-            <View key={g.roomId} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <Pressable
+              key={g.roomId}
+              accessibilityRole="button"
+              onPress={() => router.push({ pathname: "/room/[id]", params: { id: g.roomId } })}
+              style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+            >
               <View style={{ width: 12, height: 40, borderRadius: 6, backgroundColor: CATEGORIES[g.categories[0] ?? "fun"].color }} />
               <View style={{ flex: 1 }}>
                 <Text variant="bodyStrong">
@@ -145,10 +166,10 @@ export default function Home() {
                   {g.with.length ? ` with ${g.with.join(" and ")}` : ""}
                 </Text>
                 <Text variant="small" soft>
-                  {g.questionsPlayed} questions, {relativeDay(g.endedAt)}
+                  {plural(g.questionsPlayed, "question")}, {relativeDay(g.endedAt)}
                 </Text>
               </View>
-            </View>
+            </Pressable>
           ))}
         </View>
       </ScrollView>

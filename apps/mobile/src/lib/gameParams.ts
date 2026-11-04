@@ -8,6 +8,8 @@ export type GameParams = {
   name?: string;
   count?: string;
   adult?: string;
+  /** A friend to pre-select on the invite screen. */
+  invite?: string;
 };
 
 export function parseCategories(raw: string | undefined): CategoryId[] {

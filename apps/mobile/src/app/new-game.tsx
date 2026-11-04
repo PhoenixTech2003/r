@@ -1,5 +1,5 @@
 import { CATEGORY_IDS, type CategoryId } from "@r/shared";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { CategoryRow } from "@/components/category";
@@ -9,12 +9,14 @@ import { useColors } from "@/theme/ThemeProvider";
 export default function NewGame() {
   const c = useColors();
   const [picked, setPicked] = useState<CategoryId | null>(null);
+  const { invite } = useLocalSearchParams<{ invite?: string }>();
+  const carry = invite ? { invite } : {};
   return (
     <Screen>
       <TopBar title="New game" onBack={() => router.back()} />
       <Segmented
         value="standard"
-        onChange={(v) => v === "custom" && router.replace("/custom-mix")}
+        onChange={(v) => v === "custom" && router.replace({ pathname: "/custom-mix", params: carry })}
         options={[
           { value: "standard", label: "One category" },
           { value: "custom", label: "Custom mix" },
@@ -29,7 +31,7 @@ export default function NewGame() {
         <Button
           title="Next"
           disabled={!picked}
-          onPress={() => picked && router.push({ pathname: "/game-settings", params: { mode: "standard", categories: picked } })}
+          onPress={() => picked && router.push({ pathname: "/game-settings", params: { mode: "standard", categories: picked, ...carry } })}
         />
       </View>
     </Screen>
