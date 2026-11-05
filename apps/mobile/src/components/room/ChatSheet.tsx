@@ -1,12 +1,12 @@
 import { darkTheme, fonts, palette } from "@r/shared";
 import { useMutation, useQuery } from "convex/react";
 import { useMemo, useRef, useState } from "react";
-import { Alert, FlatList, KeyboardAvoidingView, Modal, Pressable, TextInput, View } from "react-native";
+import { FlatList, KeyboardAvoidingView, Modal, Pressable, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api, type Id } from "@/lib/api";
-import { errorMessage } from "@/lib/errors";
 import { SkeletonMessages } from "../Skeleton";
 import { Avatar, IconButton, Text } from "../ui";
+import { showDialog, showError } from "@/components/Dialog";
 
 type Member = { _id: Id<"profiles">; name: string; avatarUrl: string | null };
 
@@ -59,7 +59,7 @@ export function ChatSheet({
       await send({ roomId, body, mentions: ids });
     } catch (e) {
       setText(body);
-      Alert.alert("Couldn't send", errorMessage(e));
+      showError("Couldn't send", e);
     }
   };
 
@@ -125,9 +125,9 @@ export function ChatSheet({
                 onLongPress={
                   item.mine
                     ? () =>
-                        Alert.alert("Delete this message?", undefined, [
-                          { text: "Cancel", style: "cancel" },
-                          { text: "Delete", style: "destructive", onPress: () => remove({ messageId: item._id }) },
+                        showDialog("Delete this message?", undefined, [
+                          { label: "Cancel", kind: "cancel" },
+                          { label: "Delete", kind: "destructive", onPress: () => remove({ messageId: item._id }) },
                         ])
                     : undefined
                 }

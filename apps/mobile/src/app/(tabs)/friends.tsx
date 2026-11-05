@@ -6,7 +6,7 @@ import { FriendRow } from "@/components/FriendRow";
 import { Icon } from "@/components/Icon";
 import { RequestActions } from "@/components/RequestActions";
 import { SkeletonRows } from "@/components/Skeleton";
-import { Button, EmptyState, IconButton, Screen, Text } from "@/components/ui";
+import { EmptyState, IconButton, Screen, Text } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useColors } from "@/theme/ThemeProvider";
 
@@ -62,9 +62,10 @@ export default function Friends() {
           {friends === undefined ? <SkeletonRows count={5} /> : null}
           {friends?.length === 0 ? (
             <EmptyState
+              scene="quiet"
               title="No friends yet"
               body="Find people by username, or send them a link to join."
-              action={<Button title="Add a friend" onPress={() => router.push("/add-friend")} style={{ marginTop: 8 }} />}
+              cta={{ label: "Add a friend", onPress: () => router.push("/add-friend") }}
             />
           ) : null}
           {shown.map((f) => (

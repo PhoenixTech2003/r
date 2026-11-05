@@ -19,7 +19,7 @@ All profiles set `EXPO_PUBLIC_CONVEX_URL` / `EXPO_PUBLIC_CONVEX_SITE_URL`, becau
 ## OTA updates (`expo-updates`)
 
 - `runtimeVersion` uses the `fingerprint` policy. An update only reaches builds with the same native fingerprint, so changing native code or config (plugins, permissions, native packages) needs a new build, not an update.
-- Builds check for an update on launch (`checkAutomatically: ON_LOAD`, no waiting) and again whenever the app comes back to the foreground (`components/UpdateBanner.tsx`). A downloaded update applies on the next launch. Until then a card offers **Restart** or **Later**. It's never shown inside a game room.
+- Builds check for an update on launch (`checkAutomatically: ON_LOAD`, no waiting) and again whenever the app comes back to the foreground (`components/UpdateBanner.tsx`). A downloaded update applies on the next launch. Until then a card offers **Restart** or **Later**. It's never shown inside a game room. Restart goes through `restartApp()` (`src/updates`), which closes the Convex socket before reloading: a reload leaves native sockets open, and the new JS runtime would otherwise get the old session's messages and crash with "Invalid start version".
 - You › App version shows the channel and running update, with **Check for updates**.
 - Helpers: `src/updates/index.ts` (`updatesActive`, `fetchLatestUpdate`). Updates are off in development builds, which load from Metro.
 

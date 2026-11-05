@@ -2,14 +2,14 @@ import { MAX_ROOM_MEMBERS } from "@r/shared";
 import { useMutation, useQuery } from "convex/react";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { Icon } from "@/components/Icon";
 import { Avatar, Button, EmptyState, Screen, Text, TopBar } from "@/components/ui";
 import { SkeletonRows } from "@/components/Skeleton";
 import { api, type Id } from "@/lib/api";
-import { errorMessage } from "@/lib/errors";
 import { parseCategories, parseCount, type GameParams } from "@/lib/gameParams";
 import { useColors } from "@/theme/ThemeProvider";
+import { showError } from "@/components/Dialog";
 
 export default function InviteFriends() {
   const c = useColors();
@@ -36,7 +36,7 @@ export default function InviteFriends() {
         await inviteMore({ roomId: params.roomId as Id<"rooms">, userIds: picked });
         router.back();
       } catch (e) {
-        Alert.alert("Couldn't send invites", errorMessage(e));
+        showError("Couldn't send invites", e);
       } finally {
         setBusy(false);
       }
@@ -54,7 +54,7 @@ export default function InviteFriends() {
       router.dismissAll();
       router.replace({ pathname: "/room/[id]", params: { id: roomId } });
     } catch (e) {
-      Alert.alert("Couldn't open the room", errorMessage(e));
+      showError("Couldn't open the room", e);
     } finally {
       setBusy(false);
     }

@@ -1,14 +1,14 @@
 import { useMutation, useQuery } from "convex/react";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Alert, ScrollView, Share, TextInput, View } from "react-native";
+import { ScrollView, Share, TextInput, View } from "react-native";
 import { FriendRow } from "@/components/FriendRow";
 import { SkeletonRows } from "@/components/Skeleton";
 import { Icon } from "@/components/Icon";
 import { Button, Screen, Text, TopBar } from "@/components/ui";
 import { api } from "@/lib/api";
-import { errorMessage } from "@/lib/errors";
 import { useColors } from "@/theme/ThemeProvider";
+import { showError } from "@/components/Dialog";
 
 export default function AddFriend() {
   const c = useColors();
@@ -54,7 +54,7 @@ export default function AddFriend() {
               ) : requested.has(p._id) ? (
                 <Text variant="smallStrong" soft>Requested</Text>
               ) : (
-                <Button small title="Add" onPress={() => send({ userId: p._id }).catch((e) => Alert.alert("Couldn't send request", errorMessage(e)))} />
+                <Button small title="Add" onPress={() => send({ userId: p._id }).catch((e) => showError("Couldn't send request", e))} />
               )
             }
           />

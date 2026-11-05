@@ -12,6 +12,7 @@ Functions: `convex/rooms.ts`. Screen: `apps/mobile/src/app/room/[id].tsx`.
 ## History
 
 - Tapping a game in History or Home › Recent games opens `room/[id]`, which shows the recap for ended rooms: the score, the questions played and the chat. People can long-press their own messages to delete them.
+- Home › Recent games is a sideways row of up to six cards (`components/GameCard.tsx`), each in its first category's color and scene, with the other players' photos and how far through the deck you got. `rooms.history` returns those players as `people` (public profiles) alongside the older `with` list of names.
 - "Play again with the same people" invites only those still there at the end, at most 3.
 
 ## Rules

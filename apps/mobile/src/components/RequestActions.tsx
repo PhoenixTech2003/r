@@ -1,9 +1,9 @@
 import { useMutation } from "convex/react";
 import { useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { api, type Id } from "@/lib/api";
-import { errorMessage } from "@/lib/errors";
 import { Button } from "./ui";
+import { showError } from "./Dialog";
 
 /** Accept / Decline for an incoming friend request. Both lock while one is being sent. */
 export function RequestActions({ friendshipId }: { friendshipId: Id<"friendships"> }) {
@@ -15,7 +15,7 @@ export function RequestActions({ friendshipId }: { friendshipId: Id<"friendships
     try {
       await respond({ friendshipId, accept });
     } catch (e) {
-      Alert.alert(accept ? "Couldn't accept" : "Couldn't decline", errorMessage(e));
+      showError(accept ? "Couldn't accept" : "Couldn't decline", e);
       setBusy(null);
     }
   };

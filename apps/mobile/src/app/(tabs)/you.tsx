@@ -3,16 +3,16 @@ import Constants from "expo-constants";
 import * as Updates from "expo-updates";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { AvatarPicker } from "@/components/AvatarPicker";
 import { Skeleton } from "@/components/Skeleton";
 import { Button, Section, Segmented, Screen, Text, Toggle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
-import { errorMessage } from "@/lib/errors";
 import { uploadImage } from "@/lib/upload";
-import { fetchLatestUpdate, updatesActive } from "@/updates";
+import { fetchLatestUpdate, restartApp, updatesActive } from "@/updates";
 import { useTheme, type Appearance } from "@/theme/ThemeProvider";
+import { showDialog, showError } from "@/components/Dialog";
 
 export default function You() {
   const { appearance, setAppearance, colors: c } = useTheme();
@@ -47,13 +47,13 @@ export default function You() {
   }
 
   const toggleAdult = (on: boolean) => {
-    if (!on) return setAdult({ on }).catch((e) => Alert.alert("Couldn't change 18+ mode", errorMessage(e)));
-    Alert.alert(
+    if (!on) return setAdult({ on }).catch((e) => showError("Couldn't change 18+ mode", e));
+    showDialog(
       "Turn on 18+ mode?",
       "This allows more intimate Romance & Intimacy questions. It's only used in games where everyone has it on.",
       [
-        { text: "Cancel", style: "cancel" },
-        { text: "Turn on", onPress: () => setAdult({ on: true }).catch((e) => Alert.alert("Couldn't turn on 18+ mode", errorMessage(e))) },
+        { label: "Cancel", kind: "cancel" },
+        { label: "Turn on", onPress: () => setAdult({ on: true }).catch((e) => showError("Couldn't turn on 18+ mode", e)) },
       ],
     );
   };
@@ -74,7 +74,7 @@ export default function You() {
                 try {
                   await update({ avatarId: await uploadImage(await uploadUrl(), img.uri, img.mimeType) });
                 } catch (e) {
-                  Alert.alert("Couldn't update your photo", errorMessage(e));
+                  showError("Couldn't update your photo", e);
                 } finally {
                   setSaving(false);
                 }
@@ -151,15 +151,15 @@ function AppVersion() {
     try {
       const ready = await fetchLatestUpdate();
       if (ready) {
-        Alert.alert("Update downloaded", "Restart to use it now, or it applies next time you open R.", [
-          { text: "Later", style: "cancel" },
-          { text: "Restart", onPress: () => void Updates.reloadAsync() },
+        showDialog("Update downloaded", "Restart to use it now, or it applies next time you open R.", [
+          { label: "Later", kind: "cancel" },
+          { label: "Restart", onPress: () => void restartApp() },
         ]);
       } else {
-        Alert.alert("You’re on the latest version");
+        showDialog("You’re on the latest version");
       }
     } catch (e) {
-      Alert.alert("Couldn't check for updates", errorMessage(e));
+      showError("Couldn't check for updates", e);
     } finally {
       setChecking(false);
     }

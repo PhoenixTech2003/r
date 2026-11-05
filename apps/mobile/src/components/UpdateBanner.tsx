@@ -2,9 +2,9 @@ import { usePathname } from "expo-router";
 import * as Updates from "expo-updates";
 import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
-import Animated, { FadeInDown, FadeOutDown } from "react-native-reanimated";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { fetchLatestUpdate, updatesActive } from "@/updates";
+import { fetchLatestUpdate, restartApp, updatesActive } from "@/updates";
 import { useColors } from "@/theme/ThemeProvider";
 import { Button, Text } from "./ui";
 
@@ -22,6 +22,7 @@ export function UpdateBanner() {
   const pathname = usePathname();
   const { isUpdatePending, downloadedUpdate } = Updates.useUpdates();
   const [deferred, setDeferred] = useState<string | null>(null);
+  const [restarting, setRestarting] = useState(false);
 
   useEffect(() => {
     if (!updatesActive) return;
@@ -39,7 +40,6 @@ export function UpdateBanner() {
   return (
     <Animated.View
       entering={FadeInDown.duration(220)}
-      exiting={FadeOutDown.duration(160)}
       style={{ position: "absolute", left: 16, right: 16, bottom: insets.bottom + TAB_BAR_CLEARANCE }}
     >
       <View
@@ -66,7 +66,10 @@ export function UpdateBanner() {
           </Text>
         </View>
         <Button small kind="ghost" title="Later" onPress={() => setDeferred(id)} />
-        <Button small title="Restart" onPress={() => void Updates.reloadAsync()} />
+        <Button small title="Restart" loading={restarting} onPress={() => {
+            setRestarting(true);
+            restartApp().catch(() => setRestarting(false));
+          }} />
       </View>
     </Animated.View>
   );

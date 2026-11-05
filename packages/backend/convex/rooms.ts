@@ -16,6 +16,7 @@ import {
   getMembership,
   isBlockedEitherWay,
   publicProfile,
+  type PublicProfile,
   requireActiveMember,
   requireHost,
   requireProfile,
@@ -471,21 +472,22 @@ export const history = query({
     for (const m of memberships) {
       const room = await ctx.db.get(m.roomId);
       if (!room || room.status !== "ended") continue;
-      const others = [];
+      const others: PublicProfile[] = [];
       for (const om of await ctx.db
         .query("roomMembers")
         .withIndex("by_room", (q) => q.eq("roomId", room._id))
         .collect()) {
         if (om.userId === me._id) continue;
         const p = await ctx.db.get(om.userId);
-        if (p) others.push(p.name);
+        if (p) others.push(await publicProfile(ctx, p));
       }
       const custom = room.customGameId ? await ctx.db.get(room.customGameId) : null;
       out.push({
         roomId: room._id,
         title: roomTitle(room, custom?.name),
         categories: room.categories,
-        with: others,
+        with: others.map((o) => o.name),
+        people: others,
         questionsPlayed: room.revealedCount,
         questionLimit: room.questionLimit,
         startedAt: room.startedAt ?? room.createdAt,

@@ -5,7 +5,7 @@ import type { FunctionReturnType } from "convex/server";
 import { router, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Linking, Modal, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { Linking, Modal, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { QuestionCard } from "@/components/category";
 import { ChatSheet } from "@/components/room/ChatSheet";
@@ -16,9 +16,9 @@ import { Skeleton, SkeletonMessages } from "@/components/Skeleton";
 import { Avatar, Button, IconButton, Text } from "@/components/ui";
 import { useAgoraCall, type CallState } from "@/hooks/useAgoraCall";
 import { api, type Id } from "@/lib/api";
-import { errorMessage } from "@/lib/errors";
 import { plural } from "@/lib/plural";
 import { RoomTheme } from "@/theme/ThemeProvider";
+import { showDialog, showError } from "@/components/Dialog";
 
 type Room = NonNullable<FunctionReturnType<typeof api.rooms.get>>;
 const c = darkTheme;
@@ -118,7 +118,7 @@ function JoinPrompt({ room }: { room: Room }) {
             try {
               await join({ roomId: room._id });
             } catch (e) {
-              Alert.alert("Couldn't join", errorMessage(e));
+              showError("Couldn't join", e);
             } finally {
               setBusy(false);
             }
@@ -169,7 +169,7 @@ function InRoom({ room }: { room: Room }) {
     [presenceState],
   );
   return room.status === "lobby" ? (
-    <Lobby room={room} call={call} onlineIds={onlineIds} />
+    <Lobby room={room} call={call} />
   ) : (
     <>
       <Live room={room} call={call} onlineIds={onlineIds} />
@@ -193,15 +193,15 @@ function InRoom({ room }: { room: Room }) {
 function leaveOrEnd(room: Room, leave: () => Promise<unknown>, end: () => Promise<unknown>) {
   const goHome = () => router.replace("/");
   if (room.me.isHost) {
-    Alert.alert("Leave the game?", "End it for everyone, or leave and hand the deck to the next person.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Leave", onPress: () => leave().then(goHome) },
-      { text: "End for everyone", style: "destructive", onPress: () => end() },
+    showDialog("Leave the game?", "End it for everyone, or leave and hand the deck to the next person.", [
+      { label: "Cancel", kind: "cancel" },
+      { label: "Leave", onPress: () => leave().then(goHome) },
+      { label: "End for everyone", kind: "destructive", onPress: () => end() },
     ]);
   } else {
-    Alert.alert("Leave the game?", "You can rejoin while the game is still going.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Leave", style: "destructive", onPress: () => leave().then(goHome) },
+    showDialog("Leave the game?", "You can rejoin while the game is still going.", [
+      { label: "Cancel", kind: "cancel" },
+      { label: "Leave", kind: "destructive", onPress: () => leave().then(goHome) },
     ]);
   }
 }
@@ -228,7 +228,40 @@ function CallProblem({ call }: { call: CallState }) {
   );
 }
 
-function Lobby({ room, call, onlineIds }: { room: Room; call: CallState; onlineIds: Set<string> }) {
+/** Mic, camera and flip. A muted mic or camera is shown in the night's accent. */
+function MicCamButtons({ call }: { call: CallState }) {
+  return (
+    <>
+      <IconButton
+        name={call.micOn ? "mic" : "micOff"}
+        label={call.micOn ? "Mute microphone" : "Unmute microphone"}
+        size={52}
+        bg={call.micOn ? undefined : c.text}
+        color={call.micOn ? undefined : c.bg}
+        onPress={call.toggleMic}
+      />
+      <IconButton
+        name={call.camOn ? "cam" : "camOff"}
+        label={call.camOn ? "Turn camera off" : "Turn camera on"}
+        size={52}
+        bg={call.camOn ? undefined : c.text}
+        color={call.camOn ? undefined : c.bg}
+        onPress={call.toggleCam}
+      />
+      <IconButton name="flip" label="Flip camera" size={52} onPress={call.flipCamera} />
+    </>
+  );
+}
+
+function CallControls({ call }: { call: CallState }) {
+  return (
+    <View style={{ flexDirection: "row", justifyContent: "center", gap: 14 }}>
+      <MicCamButtons call={call} />
+    </View>
+  );
+}
+
+function Lobby({ room, call }: { room: Room; call: CallState }) {
   const start = useMutation(api.rooms.start);
   const leave = useMutation(api.rooms.leave);
   const end = useMutation(api.rooms.end);
@@ -250,34 +283,24 @@ function Lobby({ room, call, onlineIds }: { room: Room; call: CallState; onlineI
         </Text>
         <Text variant="title">Waiting for everyone</Text>
       </View>
-      <VideoTiles members={room.members} meId={room.me._id} call={call} />
+      <VideoTiles members={room.members} meId={room.me._id} call={call} style={{ flex: 1 }} />
       <CallProblem call={call} />
-      <View style={{ gap: 14 }}>
-        {room.members.map((m) => (
-          <View key={m._id} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <Avatar id={m._id} name={m.name} url={m.avatarUrl} dot={onlineIds.has(m._id) ? palette.lilac : null} />
-            <View>
-              <Text variant="bodyStrong">{m.name}</Text>
-              <Text variant="small" soft>
-                {m.isHost ? "Host. " : ""}
-                {onlineIds.has(m._id) ? "Here" : "Joining…"}
-              </Text>
-            </View>
+      <CallControls call={call} />
+      {room.pendingInvites.length ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View style={{ flexDirection: "row" }}>
+            {room.pendingInvites.map((p, i) => (
+              <View key={p._id} style={{ marginLeft: i ? -10 : 0, borderRadius: 18, borderWidth: 2, borderColor: c.bg }}>
+                <Avatar id={p._id} name={p.name} url={p.avatarUrl} size={32} />
+              </View>
+            ))}
           </View>
-        ))}
-        {room.pendingInvites.map((p) => (
-          <View key={p._id} style={{ flexDirection: "row", alignItems: "center", gap: 12, opacity: 0.7 }}>
-            <Avatar id={p._id} name={p.name} url={p.avatarUrl} />
-            <View>
-              <Text variant="bodyStrong">{p.name}</Text>
-              <Text variant="small" soft>
-                Invited
-              </Text>
-            </View>
-          </View>
-        ))}
-      </View>
-      <View style={{ marginTop: "auto", gap: 10 }}>
+          <Text variant="small" soft style={{ flex: 1 }}>
+            Invited {waitingFor.join(" and ")}
+          </Text>
+        </View>
+      ) : null}
+      <View style={{ gap: 10 }}>
         {room.me.isHost ? (
           <>
             {seatsFree(room) ? <Button title="Invite friends" kind="outline" onPress={() => openInvite(room)} /> : null}
@@ -318,7 +341,7 @@ function Live({ room, call, onlineIds }: { room: Room; call: CallState; onlineId
   const { height } = useWindowDimensions();
 
   const current = room.questions.find((q) => q.index === room.currentIndex) ?? null;
-  const fail = (e: unknown) => Alert.alert("Couldn't move the deck", errorMessage(e));
+  const fail = (e: unknown) => showError("Couldn't move the deck", e);
 
   return (
     <View style={{ flex: 1, padding: 20, paddingTop: 8, gap: 16 }}>
@@ -342,7 +365,7 @@ function Live({ room, call, onlineIds }: { room: Room; call: CallState; onlineId
           </Text>
         )}
       </View>
-      <VideoTiles members={room.members} meId={room.me._id} call={call} />
+      <VideoTiles members={room.members} meId={room.me._id} call={call} style={{ height: Math.max(170, Math.round(height * 0.3)) }} />
       <CallProblem call={call} />
       <SwipeDeck
         question={current}
@@ -372,9 +395,7 @@ function Live({ room, call, onlineIds }: { room: Room; call: CallState; onlineId
         </View>
       ) : null}
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-        <IconButton name={call.micOn ? "mic" : "micOff"} label={call.micOn ? "Mute microphone" : "Unmute microphone"} size={52} onPress={call.toggleMic} />
-        <IconButton name={call.camOn ? "cam" : "camOff"} label={call.camOn ? "Turn camera off" : "Turn camera on"} size={52} onPress={call.toggleCam} />
-        <IconButton name="flip" label="Flip camera" size={52} onPress={call.flipCamera} />
+        <MicCamButtons call={call} />
         <IconButton name="chat" label={unread ? `Open chat, ${unread} new` : "Open chat"} size={52} badge={unread} onPress={openChat} />
         {room.me.isHost ? <IconButton name="deck" label="Deck overview" size={52} onPress={() => setDeckOpen(true)} /> : null}
         <IconButton
@@ -432,16 +453,16 @@ function GameOver({ room }: { room: Room }) {
       });
       router.replace({ pathname: "/room/[id]", params: { id: roomId } });
     } catch (e) {
-      Alert.alert("Couldn't start another round", errorMessage(e));
+      showError("Couldn't start another round", e);
     } finally {
       setBusy(false);
     }
   };
 
   const confirmDelete = (messageId: Id<"messages">) =>
-    Alert.alert("Delete this message?", "It's removed for everyone who played.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Delete", style: "destructive", onPress: () => removeMessage({ messageId }).catch((e) => Alert.alert("Couldn't delete", errorMessage(e))) },
+    showDialog("Delete this message?", "It's removed for everyone who played.", [
+      { label: "Cancel", kind: "cancel" },
+      { label: "Delete", kind: "destructive", onPress: () => removeMessage({ messageId }).catch((e) => showError("Couldn't delete", e)) },
     ]);
 
   return (

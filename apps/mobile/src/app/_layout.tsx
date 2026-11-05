@@ -3,11 +3,13 @@ import { Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700
 import { Gloock_400Regular } from "@expo-google-fonts/gloock";
 import { useConvexAuth, useQuery } from "convex/react";
 import { useFonts } from "expo-font";
-import { Stack } from "expo-router";
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationTheme } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import * as SystemUI from "expo-system-ui";
+import { useEffect, useMemo, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { DialogHost } from "@/components/Dialog";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { SignedInServices } from "@/hooks/SignedInServices";
 import { api } from "@/lib/api";
@@ -43,23 +45,39 @@ function RootNavigator() {
   const profile = useQuery(api.profiles.me, isAuthenticated ? {} : "skip");
   const { colors, isDark } = useTheme();
   const ready = !isLoading && (!isAuthenticated || profile !== undefined);
+  // Keep showing the last settled screens while auth or the profile reloads
+  // (right after signing up or in, say). Unmounting the navigator for that
+  // moment is what flashed a blank screen.
+  const [settled, setSettled] = useState<{ isAuthenticated: boolean; profile: typeof profile } | null>(null);
+  if (ready && (settled?.isAuthenticated !== isAuthenticated || settled.profile !== profile)) {
+    setSettled({ isAuthenticated, profile });
+  }
 
+  // Everything behind the screens (the window, navigator, transitions) takes the
+  // theme's background, so nothing flashes white while a screen mounts.
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync().catch(() => {});
-  }, [ready]);
-  if (!ready) return null;
+    SystemUI.setBackgroundColorAsync(colors.bg).catch(() => {});
+  }, [colors.bg]);
+  const navigationTheme = useMemo(() => {
+    const base = isDark ? DarkTheme : DefaultTheme;
+    return { ...base, colors: { ...base.colors, background: colors.bg, card: colors.bg } };
+  }, [isDark, colors.bg]);
+  useEffect(() => {
+    if (settled) SplashScreen.hideAsync().catch(() => {});
+  }, [settled]);
+  if (!settled) return null;
 
-  const hasProfile = isAuthenticated && !!profile;
+  const hasProfile = settled.isAuthenticated && !!settled.profile;
   return (
-    <>
+    <NavigationTheme value={navigationTheme}>
       <StatusBar style={isDark ? "light" : "dark"} />
-      {hasProfile ? <SignedInServices profileId={profile._id} /> : null}
+      {settled.profile ? <SignedInServices profileId={settled.profile._id} /> : null}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="index" />
-        <Stack.Protected guard={!isAuthenticated}>
+        <Stack.Protected guard={!settled.isAuthenticated}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
-        <Stack.Protected guard={isAuthenticated && !profile}>
+        <Stack.Protected guard={settled.isAuthenticated && !settled.profile}>
           <Stack.Screen name="profile-setup" />
         </Stack.Protected>
         <Stack.Protected guard={hasProfile}>
@@ -76,6 +94,7 @@ function RootNavigator() {
         </Stack.Protected>
       </Stack>
       <UpdateBanner />
-    </>
+      <DialogHost />
+    </NavigationTheme>
   );
 }

@@ -1,5 +1,5 @@
 import { useAction } from "convex/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PermissionsAndroid, Platform } from "react-native";
 import {
   ChannelProfileType,
@@ -16,7 +16,9 @@ export type CallState = {
   remoteUids: number[];
   /** Remote uids whose camera is off. */
   videoOff: Set<number>;
-  /** Uids currently talking. The local user is uid 0. */
+  /** Remote uids whose microphone is muted. */
+  audioOff: Set<number>;
+  /** Uids talking right now. The local user is uid 0. Muted people never count. */
   speaking: Set<number>;
   micOn: boolean;
   camOn: boolean;
@@ -48,6 +50,7 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
   const [error, setError] = useState<string | null>(null);
   const [remoteUids, setRemoteUids] = useState<number[]>([]);
   const [videoOff, setVideoOff] = useState<Set<number>>(new Set());
+  const [audioOff, setAudioOff] = useState<Set<number>>(new Set());
   const [speaking, setSpeaking] = useState<Set<number>>(new Set());
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(true);
@@ -66,6 +69,13 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
       onUserOffline: (_c, uid) => setRemoteUids((u) => u.filter((x) => x !== uid)),
       onUserMuteVideo: (_c, uid, muted) =>
         setVideoOff((s) => {
+          const next = new Set(s);
+          if (muted) next.add(uid);
+          else next.delete(uid);
+          return next;
+        }),
+      onUserMuteAudio: (_c, uid, muted) =>
+        setAudioOff((s) => {
           const next = new Set(s);
           if (muted) next.add(uid);
           else next.delete(uid);
@@ -126,6 +136,8 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
       }
       engineRef.current = null;
       setRemoteUids([]);
+      setAudioOff(new Set());
+      setVideoOff(new Set());
       setStatus("idle");
     };
   }, [enabled, roomId, getToken, attempt]);
@@ -152,5 +164,11 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
     engineRef.current?.switchCamera();
   }, []);
 
-  return { status, error, remoteUids, videoOff, speaking, micOn, camOn, blocked, retry, toggleMic, toggleCam, flipCamera };
+  // Volume is still measured while muted, so a muted mic must not light up.
+  const talking = useMemo(
+    () => new Set([...speaking].filter((uid) => (uid === 0 ? micOn : !audioOff.has(uid)))),
+    [speaking, micOn, audioOff],
+  );
+
+  return { status, error, remoteUids, videoOff, audioOff, speaking: talking, micOn, camOn, blocked, retry, toggleMic, toggleCam, flipCamera };
 }

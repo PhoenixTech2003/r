@@ -14,8 +14,11 @@ import {
   type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { SvgXml } from "react-native-svg";
 import { useColors } from "@/theme/ThemeProvider";
 import { Icon, type IconName } from "./Icon";
+import { DECK_BG, QUIET_BG } from "./illustrations";
+import { SCENES } from "./scenes";
 
 type Variant = "display" | "title" | "heading" | "body" | "bodyStrong" | "small" | "smallStrong" | "label";
 
@@ -415,7 +418,61 @@ export function Loading() {
   );
 }
 
-export function EmptyState({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
+const SCENE_BG = { quiet: QUIET_BG, deck: DECK_BG } as const;
+const INK = "#4A1024";
+
+/**
+ * What a list says when it has nothing in it. With a `scene` it becomes an
+ * illustrated card, for the empty states people see most.
+ */
+export function EmptyState({
+  title,
+  body,
+  action,
+  scene,
+  cta,
+}: {
+  title: string;
+  body: string;
+  action?: ReactNode;
+  scene?: keyof typeof SCENE_BG;
+  cta?: { label: string; onPress: () => void };
+}) {
+  if (scene) {
+    return (
+      <View style={{ backgroundColor: SCENE_BG[scene], borderRadius: 24, overflow: "hidden", padding: 18, paddingTop: 12, gap: 6 }}>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ marginBottom: 4 }}>
+          <SvgXml xml={SCENES[scene]} width="100%" height={128} preserveAspectRatio="xMidYMax meet" />
+        </View>
+        <Text variant="heading" color={INK}>
+          {title}
+        </Text>
+        <Text color={INK} style={{ opacity: 0.85 }}>
+          {body}
+        </Text>
+        {cta ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={cta.onPress}
+            style={({ pressed }) => ({
+              alignSelf: "flex-start",
+              marginTop: 8,
+              height: 44,
+              paddingHorizontal: 18,
+              borderRadius: 22,
+              backgroundColor: INK,
+              justifyContent: "center",
+              opacity: pressed ? 0.85 : 1,
+            })}
+          >
+            <Text variant="smallStrong" color="#FBEDEC">
+              {cta.label}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+    );
+  }
   return (
     <View style={{ alignItems: "center", gap: 8, paddingVertical: 24 }}>
       <Text variant="heading" style={{ textAlign: "center" }}>

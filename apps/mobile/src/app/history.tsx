@@ -15,7 +15,14 @@ export default function History() {
       <TopBar title="Game history" onBack={() => router.back()} />
       <ScrollView contentContainerStyle={{ gap: 14 }}>
         {history === undefined ? <SkeletonRows count={5} leading="bar" /> : null}
-        {history?.length === 0 ? <EmptyState title="No games yet" body="Finished games show up here." /> : null}
+        {history?.length === 0 ? (
+          <EmptyState
+            scene="deck"
+            title="No games yet"
+            body="Every game you finish lands here, with the questions you talked through."
+            cta={{ label: "Start a game", onPress: () => router.push("/new-game") }}
+          />
+        ) : null}
         {(history ?? []).map((g) => (
           <Pressable
             key={g.roomId}

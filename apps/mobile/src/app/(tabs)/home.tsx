@@ -1,13 +1,11 @@
-import { CATEGORIES } from "@r/shared";
 import { useQuery } from "convex/react";
 import { router } from "expo-router";
 import { Pressable, ScrollView, View } from "react-native";
 import { Scene } from "@/components/category";
-import { Skeleton, SkeletonRows } from "@/components/Skeleton";
-import { Avatar, Button, Screen, Text } from "@/components/ui";
+import { GAME_CARD_WIDTH, GameCard } from "@/components/GameCard";
+import { Skeleton } from "@/components/Skeleton";
+import { Avatar, Button, EmptyState, Screen, Text } from "@/components/ui";
 import { api } from "@/lib/api";
-import { relativeDay } from "@/lib/dates";
-import { plural } from "@/lib/plural";
 import { useColors } from "@/theme/ThemeProvider";
 
 function greeting() {
@@ -118,10 +116,20 @@ export default function Home() {
                 </View>
               ))}
             </View>
+          ) : friends.length === 0 ? (
+            <EmptyState
+              scene="quiet"
+              title="Bring your people"
+              body="Add friends by username and you’ll see here when they’re around to play."
+              cta={{ label: "Add a friend", onPress: () => router.push("/add-friend") }}
+            />
           ) : online.length === 0 ? (
-            <Text soft>
-              {friends?.length ? "None of your friends are online right now." : "Add friends to play with them."}
-            </Text>
+            <EmptyState
+              scene="quiet"
+              title="It’s quiet right now"
+              body="None of your friends are online. Start a game anyway: invites reach them as a notification."
+              cta={{ label: "See your friends", onPress: () => router.push("/(tabs)/friends") }}
+            />
           ) : (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 18 }}>
               {online.map((f) => (
@@ -142,7 +150,7 @@ export default function Home() {
         <View style={{ gap: 12 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
             <Text variant="bodyStrong">Recent games</Text>
-            {history && history.length > 3 ? (
+            {history?.length ? (
               <Pressable accessibilityRole="link" onPress={() => router.push("/history")} hitSlop={10}>
                 <Text variant="smallStrong" soft>
                   See all
@@ -150,27 +158,34 @@ export default function Home() {
               </Pressable>
             ) : null}
           </View>
-          {history === undefined ? <SkeletonRows count={3} leading="bar" /> : null}
-          {history?.length === 0 ? <Text soft>Games you play show up here.</Text> : null}
-          {(history ?? []).slice(0, 3).map((g) => (
-            <Pressable
-              key={g.roomId}
-              accessibilityRole="button"
-              onPress={() => router.push({ pathname: "/room/[id]", params: { id: g.roomId } })}
-              style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+          {history === undefined ? (
+            <View style={{ flexDirection: "row", gap: 12 }} accessibilityLabel="Loading recent games" accessible>
+              <Skeleton width={GAME_CARD_WIDTH} height={200} radius={24} />
+              <Skeleton width={GAME_CARD_WIDTH} height={200} radius={24} />
+            </View>
+          ) : null}
+          {history?.length === 0 ? (
+            <EmptyState
+              scene="deck"
+              title="No games yet"
+              body="Every game you finish lands here, with the questions you talked through."
+              cta={{ label: "Start your first game", onPress: () => router.push("/new-game") }}
+            />
+          ) : null}
+          {history?.length ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              snapToInterval={GAME_CARD_WIDTH + 12}
+              decelerationRate="fast"
+              style={{ marginHorizontal: -20 }}
+              contentContainerStyle={{ gap: 12, paddingHorizontal: 20 }}
             >
-              <View style={{ width: 12, height: 40, borderRadius: 6, backgroundColor: CATEGORIES[g.categories[0] ?? "fun"].color }} />
-              <View style={{ flex: 1 }}>
-                <Text variant="bodyStrong">
-                  {g.title}
-                  {g.with.length ? ` with ${g.with.join(" and ")}` : ""}
-                </Text>
-                <Text variant="small" soft>
-                  {plural(g.questionsPlayed, "question")}, {relativeDay(g.endedAt)}
-                </Text>
-              </View>
-            </Pressable>
-          ))}
+              {history.slice(0, 6).map((g) => (
+                <GameCard key={g.roomId} game={g} onPress={() => router.push({ pathname: "/room/[id]", params: { id: g.roomId } })} />
+              ))}
+            </ScrollView>
+          ) : null}
         </View>
       </ScrollView>
     </Screen>

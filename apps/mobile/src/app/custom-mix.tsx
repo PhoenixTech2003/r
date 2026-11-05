@@ -2,13 +2,13 @@ import { CATEGORY_IDS, type CategoryId } from "@r/shared";
 import { useMutation, useQuery } from "convex/react";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { CategoryTile } from "@/components/category";
 import { Button, Field, Screen, Segmented, Text, Toggle, TopBar } from "@/components/ui";
 import { Skeleton } from "@/components/Skeleton";
 import { api } from "@/lib/api";
-import { errorMessage } from "@/lib/errors";
 import { useColors } from "@/theme/ThemeProvider";
+import { showDialog, showError } from "@/components/Dialog";
 
 export default function CustomMix() {
   const c = useColors();
@@ -34,7 +34,7 @@ export default function CustomMix() {
         params: { mode: "custom", categories: picked.join(","), customGameId, name: name || "Custom mix", ...carry },
       });
     } catch (e) {
-      Alert.alert("Couldn't save your mix", errorMessage(e));
+      showError("Couldn't save your mix", e);
     } finally {
       setBusy(false);
     }
@@ -74,9 +74,9 @@ export default function CustomMix() {
                     })
                   }
                   onLongPress={() =>
-                    Alert.alert(`Delete "${g.name}"?`, undefined, [
-                      { text: "Cancel", style: "cancel" },
-                      { text: "Delete", style: "destructive", onPress: () => removeGame({ id: g._id }) },
+                    showDialog(`Delete "${g.name}"?`, undefined, [
+                      { label: "Cancel", kind: "cancel" },
+                      { label: "Delete", kind: "destructive", onPress: () => removeGame({ id: g._id }) },
                     ])
                   }
                   style={{ height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: c.surface, justifyContent: "center" }}

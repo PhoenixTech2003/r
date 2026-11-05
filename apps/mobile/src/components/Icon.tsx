@@ -24,6 +24,7 @@ const PATHS = {
   more: "M5 12h.01 M12 12h.01 M19 12h.01",
   camera: "M4 8h4l2-3h4l2 3h4v11H4z M12 11a3 3 0 1 1 0 6 3 3 0 0 1 0-6z",
   send: "M4 12l16-8-6 16-2-7z",
+  calendar: "M4 6h16v15H4z M4 10h16 M8 3v5 M16 3v5",
 } as const;
 
 export type IconName = keyof typeof PATHS;
