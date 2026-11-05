@@ -3,7 +3,7 @@ import { Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700
 import { Gloock_400Regular } from "@expo-google-fonts/gloock";
 import { useConvexAuth, useQuery } from "convex/react";
 import { useFonts } from "expo-font";
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationTheme } from "expo-router";
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationTheme, type ErrorBoundaryProps } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
@@ -11,13 +11,14 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { DialogHost } from "@/components/Dialog";
+import { Button, Text } from "@/components/ui";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { SignedInServices } from "@/hooks/SignedInServices";
 import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { convex } from "@/lib/convex";
 import { ThemeProvider, useColors, useTheme } from "@/theme/ThemeProvider";
-import { restartStore } from "@/updates";
+import { restartApp, restartStore } from "@/updates";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -44,6 +45,46 @@ export default function RootLayout() {
         )}
       </ThemeProvider>
     </GestureHandlerRootView>
+  );
+}
+
+/**
+ * Catches anything that throws while rendering, so a bad screen shows this
+ * instead of closing the app (and, right after an update, instead of tripping
+ * the update's crash recovery).
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => {
+    SplashScreen.hideAsync().catch(() => {});
+    console.error("Render error", error);
+  }, [error]);
+  return (
+    <ThemeProvider>
+      <Crashed retry={retry} />
+    </ThemeProvider>
+  );
+}
+
+function Crashed({ retry }: { retry: () => Promise<void> }) {
+  const c = useColors();
+  const [restarting, setRestarting] = useState(false);
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg, justifyContent: "center", padding: 24, gap: 16 }}>
+      <Text variant="title">Something went wrong</Text>
+      <Text soft>This screen hit an error. Try it again, or restart the app.</Text>
+      <View style={{ gap: 10 }}>
+        <Button title="Try again" onPress={() => void retry()} />
+        <Button
+          kind="ghost"
+          title="Restart app"
+          loading={restarting}
+          onPress={() => {
+            setRestarting(true);
+            restartApp().catch(() => setRestarting(false));
+          }}
+        />
+      </View>
+    </View>
   );
 }
 
