@@ -9,8 +9,11 @@ Functions: `convex/rooms.ts`. Screen: `apps/mobile/src/app/room/[id].tsx`.
 3. **Live**: only the host moves the deck (`rooms.next`, `rooms.goTo`). The backend rejects moves from anyone else. Cards past `revealedCount` are never sent to clients.
 4. **Ended**: after the last card, when the host ends it, or when the last person leaves. Pending invites expire. An ended room's `members` lists everyone who played (with `leftAt`).
 
+- The host's deck moves are optimistic (`useDeckMoves` in `room/[id].tsx`): `rooms.get` also gives the host the `upcoming` card, so a swipe shows it before the server confirms; a refused move is rolled back and the card springs back. `SwipeDeck` animates every card change for everyone: the old card flies off in the direction of travel and the new one rises from the deck.
+
 ## History
 
+- History (`app/history.tsx`) opens with totals (games, questions, people), then lists games by month as cards with their category scene, players and progress.
 - Tapping a game in History or Home › Recent games opens `room/[id]`, which shows the recap for ended rooms: the score, the questions played and the chat. People can long-press their own messages to delete them.
 - Home › Recent games is a sideways row of up to six cards (`components/GameCard.tsx`), each in its first category's color and scene, with the other players' photos and how far through the deck you got. `rooms.history` returns those players as `people` (public profiles) alongside the older `with` list of names.
 - "Play again with the same people" invites only those still there at the end, at most 3.

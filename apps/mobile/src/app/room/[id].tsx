@@ -321,9 +321,38 @@ function Lobby({ room, call }: { room: Room; call: CallState }) {
   );
 }
 
+/**
+ * The host's deck moves show on their phone straight away; the server catches
+ * up a moment later, and undoes the move if it refused it.
+ */
+function useDeckMoves(roomId: string) {
+  const next = useMutation(api.rooms.next).withOptimisticUpdate((store) => {
+    const room = store.getQuery(api.rooms.get, { roomId });
+    if (!room) return;
+    const index = room.currentIndex + 1;
+    if (index >= room.questionLimit) return;
+    if (index < room.revealedCount) {
+      store.setQuery(api.rooms.get, { roomId }, { ...room, currentIndex: index });
+    } else if (room.upcoming?.index === index) {
+      store.setQuery(api.rooms.get, { roomId }, {
+        ...room,
+        currentIndex: index,
+        revealedCount: index + 1,
+        questions: [...room.questions, room.upcoming],
+        upcoming: null,
+      });
+    }
+  });
+  const goTo = useMutation(api.rooms.goTo).withOptimisticUpdate((store, { index }) => {
+    const room = store.getQuery(api.rooms.get, { roomId });
+    if (room && index >= 0 && index < room.revealedCount) store.setQuery(api.rooms.get, { roomId }, { ...room, currentIndex: index });
+  });
+  return { next, goTo };
+}
+
 function Live({ room, call, onlineIds }: { room: Room; call: CallState; onlineIds: Set<string> }) {
-  const next = useMutation(api.rooms.next);
-  const goTo = useMutation(api.rooms.goTo);
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { next, goTo } = useDeckMoves(id);
   const leave = useMutation(api.rooms.leave);
   const end = useMutation(api.rooms.end);
   const messages = useQuery(api.messages.list, { roomId: room._id });

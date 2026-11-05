@@ -177,6 +177,14 @@ export const get = query({
       .query("questions")
       .withIndex("by_room_index", (q) => q.eq("roomId", roomId).lt("index", room.revealedCount))
       .collect();
+    // The host's phone holds the next card in hand so a swipe shows it at once.
+    const upcoming =
+      room.hostId === me._id && room.status === "live"
+        ? await ctx.db
+            .query("questions")
+            .withIndex("by_room_index", (q) => q.eq("roomId", roomId).eq("index", room.revealedCount))
+            .unique()
+        : null;
     const custom = room.customGameId ? await ctx.db.get(room.customGameId) : null;
     const host = members.find((m) => m.isHost) ?? null;
     return {
@@ -202,6 +210,9 @@ export const get = query({
         category: q.category,
         answered: q.answeredAt !== undefined,
       })),
+      upcoming: upcoming
+        ? { _id: upcoming._id, index: upcoming.index, text: upcoming.text, category: upcoming.category, answered: false }
+        : null,
       me: {
         _id: me._id,
         isHost: room.hostId === me._id,

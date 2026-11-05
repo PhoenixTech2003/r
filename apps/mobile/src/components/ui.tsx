@@ -1,6 +1,6 @@
 import { fonts, type ThemeColors } from "@r/shared";
 import { Image } from "expo-image";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -88,6 +88,7 @@ export function Button({
   onPress,
   kind = "primary",
   icon,
+  leading,
   loading,
   disabled,
   small,
@@ -97,6 +98,8 @@ export function Button({
   onPress?: () => void;
   kind?: ButtonKind;
   icon?: IconName;
+  /** Drawn where the icon goes, for things like brand logos. */
+  leading?: ReactNode;
   loading?: boolean;
   disabled?: boolean;
   small?: boolean;
@@ -127,7 +130,7 @@ export function Button({
         style,
       ]}
     >
-      {loading ? <ActivityIndicator color={fg} /> : icon ? <Icon name={icon} size={20} color={fg} /> : null}
+      {loading ? <ActivityIndicator color={fg} /> : icon ? <Icon name={icon} size={20} color={fg} /> : leading}
       <Text variant={small ? "smallStrong" : "bodyStrong"} color={fg}>
         {title}
       </Text>
@@ -262,25 +265,41 @@ export function Field({
   ...input
 }: TextInputProps & { label: string; helper?: string; error?: string | null }) {
   const c = useColors();
+  const secret = !!input.secureTextEntry;
+  const [revealed, setRevealed] = useState(false);
   return (
     <View style={{ gap: 6 }}>
       <Text variant="smallStrong">{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        placeholderTextColor={c.textSoft}
-        {...input}
-        style={{
-          height: 52,
-          borderRadius: 16,
-          borderWidth: 1.5,
-          borderColor: error ? c.accent : c.rule,
-          backgroundColor: c.card,
-          paddingHorizontal: 16,
-          fontFamily: fonts.body,
-          fontSize: 16,
-          color: c.text,
-        }}
-      />
+      <View>
+        <TextInput
+          accessibilityLabel={label}
+          placeholderTextColor={c.textSoft}
+          {...input}
+          secureTextEntry={secret && !revealed}
+          style={{
+            height: 52,
+            borderRadius: 16,
+            borderWidth: 1.5,
+            borderColor: error ? c.accent : c.rule,
+            backgroundColor: c.card,
+            paddingHorizontal: 16,
+            paddingRight: secret ? 52 : 16,
+            fontFamily: fonts.body,
+            fontSize: 16,
+            color: c.text,
+          }}
+        />
+        {secret ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={revealed ? "Hide password" : "Show password"}
+            onPress={() => setRevealed((r) => !r)}
+            style={{ position: "absolute", right: 4, top: 4, width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+          >
+            <Icon name={revealed ? "eyeOff" : "eye"} size={20} color={c.textSoft} />
+          </Pressable>
+        ) : null}
+      </View>
       {error ? (
         <Text variant="small" color={c.accent}>
           {error}

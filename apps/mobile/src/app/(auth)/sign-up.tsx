@@ -9,12 +9,18 @@ import { authClient } from "@/lib/auth-client";
 export default function SignUp() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [confirmTouched, setConfirmTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Point out a mismatch once they've typed as much as the password, or left the field.
+  const mismatch = confirm !== password && confirm.length > 0 && (confirmTouched || confirm.length >= password.length);
 
   const submit = async () => {
     setError(null);
     if (password.length < 8) return setError("Use at least 8 characters for your password.");
+    if (confirm !== password) return setConfirmTouched(true);
     setBusy(true);
     const { error: err } = await authClient.signUp.email({
       email: email.trim(),
@@ -43,8 +49,18 @@ export default function SignUp() {
             helper="At least 8 characters"
             error={error}
           />
+          <Field
+            label="Confirm password"
+            value={confirm}
+            onChangeText={setConfirm}
+            onBlur={() => setConfirmTouched(true)}
+            secureTextEntry
+            autoComplete="new-password"
+            error={mismatch ? "Passwords don’t match." : null}
+            helper={confirm && confirm === password ? "Passwords match." : undefined}
+          />
           <View style={{ marginTop: "auto", gap: 12, alignItems: "stretch" }}>
-            <Button title="Create account" onPress={submit} loading={busy} disabled={!email || !password} />
+            <Button title="Create account" onPress={submit} loading={busy} disabled={!email || !password || confirm !== password} />
             <Button title="I already have an account" kind="ghost" onPress={() => router.replace("/sign-in")} />
           </View>
         </ScrollView>
