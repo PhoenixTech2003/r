@@ -20,12 +20,29 @@ export async function fetchLatestUpdate() {
   return fetched.isNew;
 }
 
+let restarting = false;
+const listeners = new Set<() => void>();
+
+/** For `useSyncExternalStore`: whether the app is shutting down to restart. */
+export const restartStore = {
+  subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
+  get: () => restarting,
+};
+
 /**
- * Restarts into the downloaded update. The Convex socket is closed first: a
- * reload keeps native sockets open, and the restarted app would otherwise
- * receive the old session's messages on its new socket and crash.
+ * Restarts into the downloaded update. A reload keeps native sockets open, and
+ * the restarted app would receive the old session's messages on its new socket
+ * and crash, so the Convex socket is closed first. Before that the app tree is
+ * swapped for a blank screen, since anything still rendering would touch the
+ * closed client.
  */
 export async function restartApp() {
+  restarting = true;
+  listeners.forEach((l) => l());
+  await new Promise((resolve) => setTimeout(resolve, 100));
   await Promise.race([convex.close(), new Promise((resolve) => setTimeout(resolve, 1500))]);
   await Updates.reloadAsync();
 }

@@ -7,7 +7,8 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationTheme } from
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { DialogHost } from "@/components/Dialog";
 import { UpdateBanner } from "@/components/UpdateBanner";
@@ -15,7 +16,8 @@ import { SignedInServices } from "@/hooks/SignedInServices";
 import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { convex } from "@/lib/convex";
-import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
+import { ThemeProvider, useColors, useTheme } from "@/theme/ThemeProvider";
+import { restartStore } from "@/updates";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -27,17 +29,27 @@ export default function RootLayout() {
     Figtree_600SemiBold,
     Figtree_700Bold,
   });
+  const restarting = useSyncExternalStore(restartStore.subscribe, restartStore.get);
   if (!fontsLoaded && !fontError) return null;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider>
-        <ConvexBetterAuthProvider client={convex} authClient={authClient}>
-          <RootNavigator />
-        </ConvexBetterAuthProvider>
+        {restarting ? (
+          <Blank />
+        ) : (
+          <ConvexBetterAuthProvider client={convex} authClient={authClient}>
+            <RootNavigator />
+          </ConvexBetterAuthProvider>
+        )}
       </ThemeProvider>
     </GestureHandlerRootView>
   );
+}
+
+/** Shown for the moment between closing the connection and restarting. */
+function Blank() {
+  return <View style={{ flex: 1, backgroundColor: useColors().bg }} />;
 }
 
 function RootNavigator() {
