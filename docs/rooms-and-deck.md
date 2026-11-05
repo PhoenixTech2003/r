@@ -13,9 +13,9 @@ Functions: `convex/rooms.ts`. Screen: `apps/mobile/src/app/room/[id].tsx`.
 
 ## History
 
-- History (`app/history.tsx`) opens with totals (games, questions, people), then lists games by month as cards with their category scene, players and progress.
+- History (`app/history.tsx`) opens with totals from `rooms.historyStats` (games, questions, people), then lists games by month in a `SectionList` with their category scene, players and progress. Games load 15 at a time from `rooms.historyPage` (a paginated query) as you scroll. A page can hold fewer games than asked for, since rooms that haven't ended are skipped.
 - Tapping a game in History or Home › Recent games opens `room/[id]`, which shows the recap for ended rooms: the score, the questions played and the chat. People can long-press their own messages to delete them.
-- Home › Recent games is a sideways row of up to six cards (`components/GameCard.tsx`), each in its first category's color and scene, with the other players' photos and how far through the deck you got. `rooms.history` returns those players as `people` (public profiles) alongside the older `with` list of names.
+- Home › Recent games is a sideways row of cards (`components/GameCard.tsx`) from the first page of `rooms.historyPage`, each in its first category's color and scene, with the other players' photos and how far through the deck you got. `rooms.historyPage` returns those players as `people` (public profiles) alongside the older `with` list of names. The unpaged `rooms.history` (latest 30) is only kept for app versions from before paging; delete it once they've updated.
 - "Play again with the same people" invites only those still there at the end, at most 3.
 
 ## Rules

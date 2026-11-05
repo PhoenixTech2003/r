@@ -33,4 +33,6 @@ eas upload --platform android --build-path r-preview.apk   # share a local build
 eas update --channel preview --message "What changed"   # JS-only change
 ```
 
+`eas update` doesn't read the `env` block in `eas.json` (only builds do). It takes `EXPO_PUBLIC_*` values from the EAS environment named by `--environment`, so `EXPO_PUBLIC_CONVEX_URL` and `EXPO_PUBLIC_CONVEX_SITE_URL` must be set there (`eas env:create`) or exported in the shell. An update bundled without them crashes on launch, and expo-updates rolls the phone back to the build's own bundle.
+
 If the EAS CLI can't reach `api.expo.dev` on this machine (Node connect timeouts), run it with `NODE_OPTIONS="--no-network-family-autoselection --dns-result-order=ipv4first"`.

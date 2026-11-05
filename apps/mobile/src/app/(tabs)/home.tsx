@@ -1,4 +1,4 @@
-import { useQuery } from "convex/react";
+import { usePaginatedQuery, useQuery } from "convex/react";
 import { router } from "expo-router";
 import { Pressable, ScrollView, View } from "react-native";
 import { Scene } from "@/components/category";
@@ -20,7 +20,8 @@ export default function Home() {
   const current = useQuery(api.rooms.current);
   const friends = useQuery(api.friends.list);
   const customGames = useQuery(api.customGames.list);
-  const history = useQuery(api.rooms.history);
+  const { results, status } = usePaginatedQuery(api.rooms.historyPage, {}, { initialNumItems: 8 });
+  const history = status === "LoadingFirstPage" ? undefined : results;
   const online = (friends ?? []).filter((f) => f.online);
   const invite = invites?.[0];
   const favourite = customGames?.[0];

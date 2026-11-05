@@ -1,8 +1,8 @@
 import { CATEGORIES, fonts } from "@r/shared";
-import { useQuery } from "convex/react";
+import { usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { router } from "expo-router";
-import { Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, Pressable, SectionList, View } from "react-native";
 import { Scene } from "@/components/category";
 import { Skeleton } from "@/components/Skeleton";
 import { Avatar, EmptyState, Screen, Text, TopBar } from "@/components/ui";
@@ -10,7 +10,8 @@ import { api } from "@/lib/api";
 import { monthYear, relativeDay } from "@/lib/dates";
 import { useColors } from "@/theme/ThemeProvider";
 
-type Game = FunctionReturnType<typeof api.rooms.history>[number];
+type Game = FunctionReturnType<typeof api.rooms.historyPage>["page"][number];
+type Stats = FunctionReturnType<typeof api.rooms.historyStats>;
 
 function Stat({ value, label, color }: { value: number; label: string; color: string }) {
   return (
@@ -25,10 +26,8 @@ function Stat({ value, label, color }: { value: number; label: string; color: st
   );
 }
 
-function Summary({ games }: { games: Game[] }) {
+function Summary({ stats: { games, questions, people } }: { stats: Stats }) {
   const c = useColors();
-  const questions = games.reduce((n, g) => n + g.questionsPlayed, 0);
-  const people = new Set(games.flatMap((g) => g.people.map((p) => p._id))).size;
   return (
     <View style={{ backgroundColor: c.feature, borderRadius: 28, padding: 20, gap: 14 }}>
       <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
@@ -38,7 +37,7 @@ function Summary({ games }: { games: Game[] }) {
         <Scene id="start" width={110} height={70} />
       </View>
       <View style={{ flexDirection: "row", gap: 12 }}>
-        <Stat value={games.length} label={games.length === 1 ? "game" : "games"} color={c.onFeature} />
+        <Stat value={games} label={games === 1 ? "game" : "games"} color={c.onFeature} />
         <Stat value={questions} label={questions === 1 ? "question" : "questions"} color={c.onFeature} />
         <Stat value={people} label={people === 1 ? "person" : "people"} color={c.onFeature} />
       </View>
@@ -115,14 +114,17 @@ function GameRow({ game }: { game: Game }) {
 }
 
 export default function History() {
-  const history = useQuery(api.rooms.history);
+  const c = useColors();
+  const stats = useQuery(api.rooms.historyStats);
+  const { results, status, loadMore } = usePaginatedQuery(api.rooms.historyPage, {}, { initialNumItems: 15 });
+  const loading = status === "LoadingFirstPage";
   // Newest first, under a heading for each month.
-  const months: { label: string; games: Game[] }[] = [];
-  for (const g of history ?? []) {
-    const label = monthYear(g.endedAt);
+  const months: { title: string; data: Game[] }[] = [];
+  for (const g of results) {
+    const title = monthYear(g.endedAt);
     const last = months[months.length - 1];
-    if (last?.label === label) last.games.push(g);
-    else months.push({ label, games: [g] });
+    if (last?.title === title) last.data.push(g);
+    else months.push({ title, data: [g] });
   }
 
   return (
@@ -130,35 +132,43 @@ export default function History() {
       <View style={{ paddingHorizontal: 20 }}>
         <TopBar title="Game history" onBack={() => router.back()} />
       </View>
-      <ScrollView contentContainerStyle={{ gap: 14, paddingHorizontal: 20, paddingBottom: 24 }}>
-        {history === undefined ? (
-          <View style={{ gap: 14 }} accessibilityLabel="Loading game history" accessible>
-            <Skeleton height={150} radius={28} />
-            {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} height={104} radius={22} />
-            ))}
-          </View>
-        ) : null}
-        {history?.length === 0 ? (
-          <EmptyState
-            scene="deck"
-            title="No games yet"
-            body="Every game you finish lands here, with the questions you talked through."
-            cta={{ label: "Start a game", onPress: () => router.push("/new-game") }}
-          />
-        ) : null}
-        {history?.length ? <Summary games={history} /> : null}
-        {months.map((m) => (
-          <View key={m.label} style={{ gap: 10 }}>
-            <Text variant="bodyStrong" style={{ marginTop: 8 }}>
-              {m.label}
-            </Text>
-            {m.games.map((g) => (
-              <GameRow key={g.roomId} game={g} />
-            ))}
-          </View>
-        ))}
-      </ScrollView>
+      <SectionList
+        sections={months}
+        keyExtractor={(g) => g.roomId}
+        renderItem={({ item }) => <GameRow game={item} />}
+        renderSectionHeader={({ section }) => (
+          <Text variant="bodyStrong" style={{ marginTop: 8 }}>
+            {section.title}
+          </Text>
+        )}
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={{ gap: 10, paddingHorizontal: 20, paddingBottom: 24 }}
+        onEndReached={() => {
+          if (status === "CanLoadMore") loadMore(15);
+        }}
+        onEndReachedThreshold={0.6}
+        ListHeaderComponent={stats?.games ? <Summary stats={stats} /> : undefined}
+        ListEmptyComponent={
+          loading ? (
+            <View style={{ gap: 14 }} accessibilityLabel="Loading game history" accessible>
+              <Skeleton height={150} radius={28} />
+              {[0, 1, 2, 3].map((i) => (
+                <Skeleton key={i} height={104} radius={22} />
+              ))}
+            </View>
+          ) : status === "Exhausted" ? (
+            <EmptyState
+              scene="deck"
+              title="No games yet"
+              body="Every game you finish lands here, with the questions you talked through."
+              cta={{ label: "Start a game", onPress: () => router.push("/new-game") }}
+            />
+          ) : undefined
+        }
+        ListFooterComponent={
+          status === "LoadingMore" ? <ActivityIndicator color={c.textSoft} style={{ marginVertical: 16 }} accessibilityLabel="Loading more games" /> : undefined
+        }
+      />
     </Screen>
   );
 }
