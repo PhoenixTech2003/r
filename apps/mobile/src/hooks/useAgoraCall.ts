@@ -1,5 +1,5 @@
 import { useAction } from "convex/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PermissionsAndroid, Platform } from "react-native";
 import {
   ChannelProfileType,
@@ -16,22 +16,27 @@ export type CallState = {
   remoteUids: number[];
   /** Remote uids whose camera is off. */
   videoOff: Set<number>;
-  /** Uids currently talking. The local user is uid 0. */
+  /** Remote uids whose microphone is muted. */
+  audioOff: Set<number>;
+  /** Uids talking right now. The local user is uid 0. Muted people never count. */
   speaking: Set<number>;
   micOn: boolean;
   camOn: boolean;
+  /** Android won't ask again; the person has to allow access in Settings. */
+  blocked: boolean;
+  retry: () => void;
   toggleMic: () => void;
   toggleCam: () => void;
   flipCamera: () => void;
 };
 
-async function requestAndroidPermissions() {
-  if (Platform.OS !== "android") return true;
-  const result = await PermissionsAndroid.requestMultiple([
-    PermissionsAndroid.PERMISSIONS.CAMERA,
-    PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
-  ]);
-  return Object.values(result).every((r) => r === PermissionsAndroid.RESULTS.GRANTED);
+async function requestAndroidPermissions(): Promise<"granted" | "denied" | "blocked"> {
+  if (Platform.OS !== "android") return "granted";
+  const result = Object.values(
+    await PermissionsAndroid.requestMultiple([PermissionsAndroid.PERMISSIONS.CAMERA, PermissionsAndroid.PERMISSIONS.RECORD_AUDIO]),
+  );
+  if (result.every((r) => r === PermissionsAndroid.RESULTS.GRANTED)) return "granted";
+  return result.includes(PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) ? "blocked" : "denied";
 }
 
 /**
@@ -45,9 +50,13 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
   const [error, setError] = useState<string | null>(null);
   const [remoteUids, setRemoteUids] = useState<number[]>([]);
   const [videoOff, setVideoOff] = useState<Set<number>>(new Set());
+  const [audioOff, setAudioOff] = useState<Set<number>>(new Set());
   const [speaking, setSpeaking] = useState<Set<number>>(new Set());
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(true);
+  const [blocked, setBlocked] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
   useEffect(() => {
     if (!enabled) return;
@@ -65,6 +74,13 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
           else next.delete(uid);
           return next;
         }),
+      onUserMuteAudio: (_c, uid, muted) =>
+        setAudioOff((s) => {
+          const next = new Set(s);
+          if (muted) next.add(uid);
+          else next.delete(uid);
+          return next;
+        }),
       onAudioVolumeIndication: (_c, speakers) =>
         setSpeaking(new Set(speakers.filter((s) => (s.volume ?? 0) > 30).map((s) => s.uid ?? 0))),
       onTokenPrivilegeWillExpire: () => {
@@ -77,7 +93,12 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
     (async () => {
       try {
         setStatus("connecting");
-        if (!(await requestAndroidPermissions())) throw new Error("Allow camera and microphone access to join the call.");
+        setError(null);
+        const permission = await requestAndroidPermissions();
+        if (cancelled) return;
+        setBlocked(permission === "blocked");
+        if (permission === "blocked") throw new Error("Camera and microphone are turned off for R. Allow them in Settings to join the call.");
+        if (permission === "denied") throw new Error("Allow camera and microphone access to join the call.");
         const { appId, channel, uid, token } = await getToken({ roomId });
         if (cancelled) return;
         engine = createAgoraRtcEngine();
@@ -88,6 +109,8 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
         engine.enableAudioVolumeIndication(400, 3, true);
         engine.setDefaultAudioRouteToSpeakerphone(true);
         engine.startPreview();
+        setMicOn(true);
+        setCamOn(true);
         engine.joinChannel(token, channel, uid, {
           clientRoleType: ClientRoleType.ClientRoleBroadcaster,
           publishMicrophoneTrack: true,
@@ -96,7 +119,10 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
           autoSubscribeVideo: true,
         });
       } catch (e) {
+        if (cancelled) return;
         setStatus("error");
+        setMicOn(false);
+        setCamOn(false);
         setError(e instanceof Error ? e.message : "Couldn't connect the call.");
       }
     })();
@@ -110,28 +136,39 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
       }
       engineRef.current = null;
       setRemoteUids([]);
+      setAudioOff(new Set());
+      setVideoOff(new Set());
       setStatus("idle");
     };
-  }, [enabled, roomId, getToken]);
+  }, [enabled, roomId, getToken, attempt]);
 
+  // Without a working call the controls retry it instead of pretending to toggle.
   const toggleMic = useCallback(() => {
+    if (!engineRef.current) return retry();
     setMicOn((on) => {
       engineRef.current?.muteLocalAudioStream(on);
       return !on;
     });
-  }, []);
+  }, [retry]);
 
   const toggleCam = useCallback(() => {
+    if (!engineRef.current) return retry();
     setCamOn((on) => {
       engineRef.current?.muteLocalVideoStream(on);
       engineRef.current?.enableLocalVideo(!on);
       return !on;
     });
-  }, []);
+  }, [retry]);
 
   const flipCamera = useCallback(() => {
     engineRef.current?.switchCamera();
   }, []);
 
-  return { status, error, remoteUids, videoOff, speaking, micOn, camOn, toggleMic, toggleCam, flipCamera };
+  // Volume is still measured while muted, so a muted mic must not light up.
+  const talking = useMemo(
+    () => new Set([...speaking].filter((uid) => (uid === 0 ? micOn : !audioOff.has(uid)))),
+    [speaking, micOn, audioOff],
+  );
+
+  return { status, error, remoteUids, videoOff, audioOff, speaking: talking, micOn, camOn, blocked, retry, toggleMic, toggleCam, flipCamera };
 }

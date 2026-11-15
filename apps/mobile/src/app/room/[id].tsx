@@ -3,43 +3,61 @@ import { CATEGORIES, darkTheme, palette } from "@r/shared";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { router, useLocalSearchParams } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Modal, View } from "react-native";
+import { Linking, Modal, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { QuestionCard } from "@/components/category";
 import { ChatSheet } from "@/components/room/ChatSheet";
 import { DeckOverview } from "@/components/room/DeckOverview";
 import { SwipeDeck } from "@/components/room/SwipeDeck";
 import { VideoTiles } from "@/components/room/VideoTiles";
-import { Avatar, Button, IconButton, Loading, Text } from "@/components/ui";
+import { Skeleton, SkeletonMessages } from "@/components/Skeleton";
+import { Avatar, Button, IconButton, Text } from "@/components/ui";
 import { useAgoraCall, type CallState } from "@/hooks/useAgoraCall";
 import { api, type Id } from "@/lib/api";
-import { errorMessage } from "@/lib/errors";
+import { plural } from "@/lib/plural";
 import { RoomTheme } from "@/theme/ThemeProvider";
+import { showDialog, showError } from "@/components/Dialog";
 
 type Room = NonNullable<FunctionReturnType<typeof api.rooms.get>>;
 const c = darkTheme;
 const HOST_GONE_MS = 20_000;
 
 export default function RoomRoute() {
-  const { id } = useLocalSearchParams<{ id: Id<"rooms"> }>();
+  const { id } = useLocalSearchParams<{ id: string }>();
   const room = useQuery(api.rooms.get, { roomId: id });
   return (
     <RoomTheme>
+      <StatusBar style="light" />
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
         {room === undefined ? (
-          <Loading />
+          <RoomSkeleton />
         ) : room === null ? (
           <Gone />
-        ) : !room.me.isMember ? (
-          <JoinPrompt room={room} />
         ) : room.status === "ended" ? (
           <GameOver room={room} />
+        ) : !room.me.isMember ? (
+          <JoinPrompt room={room} />
         ) : (
           <InRoom room={room} />
         )}
       </SafeAreaView>
     </RoomTheme>
+  );
+}
+
+function RoomSkeleton() {
+  return (
+    <View style={{ flex: 1, padding: 20, gap: 16 }} accessibilityLabel="Loading game" accessible>
+      <Skeleton width="40%" height={16} />
+      <View style={{ flexDirection: "row", gap: 12 }}>
+        <Skeleton width="48%" height={150} radius={22} />
+        <Skeleton width="48%" height={150} radius={22} />
+      </View>
+      <Skeleton height={260} radius={28} />
+      <Skeleton height={44} radius={22} />
+    </View>
   );
 }
 
@@ -69,7 +87,7 @@ function JoinPrompt({ room }: { room: Room }) {
       <QuestionCard
         category={first}
         text={room.mode === "custom" ? `A mix of ${room.categories.map((k) => CATEGORIES[k].name).join(", ")}.` : CATEGORIES[first].description}
-        counter={`${room.questionLimit} questions`}
+        counter={plural(room.questionLimit, "question")}
         sceneHeight={96}
       />
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -100,7 +118,7 @@ function JoinPrompt({ room }: { room: Room }) {
             try {
               await join({ roomId: room._id });
             } catch (e) {
-              Alert.alert("Couldn't join", errorMessage(e));
+              showError("Couldn't join", e);
             } finally {
               setBusy(false);
             }
@@ -151,7 +169,7 @@ function InRoom({ room }: { room: Room }) {
     [presenceState],
   );
   return room.status === "lobby" ? (
-    <Lobby room={room} call={call} onlineIds={onlineIds} />
+    <Lobby room={room} call={call} />
   ) : (
     <>
       <Live room={room} call={call} onlineIds={onlineIds} />
@@ -175,20 +193,75 @@ function InRoom({ room }: { room: Room }) {
 function leaveOrEnd(room: Room, leave: () => Promise<unknown>, end: () => Promise<unknown>) {
   const goHome = () => router.replace("/");
   if (room.me.isHost) {
-    Alert.alert("Leave the game?", "End it for everyone, or leave and hand the deck to the next person.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Leave", onPress: () => leave().then(goHome) },
-      { text: "End for everyone", style: "destructive", onPress: () => end() },
+    showDialog("Leave the game?", "End it for everyone, or leave and hand the deck to the next person.", [
+      { label: "Cancel", kind: "cancel" },
+      { label: "Leave", onPress: () => leave().then(goHome) },
+      { label: "End for everyone", kind: "destructive", onPress: () => end() },
     ]);
   } else {
-    Alert.alert("Leave the game?", "You can rejoin while the game is still going.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Leave", style: "destructive", onPress: () => leave().then(goHome) },
+    showDialog("Leave the game?", "You can rejoin while the game is still going.", [
+      { label: "Cancel", kind: "cancel" },
+      { label: "Leave", kind: "destructive", onPress: () => leave().then(goHome) },
     ]);
   }
 }
 
-function Lobby({ room, call, onlineIds }: { room: Room; call: CallState; onlineIds: Set<string> }) {
+function seatsFree(room: Room) {
+  return room.members.length + room.pendingInvites.length < 4;
+}
+
+function openInvite(room: Room) {
+  router.push({ pathname: "/invite-friends", params: { roomId: room._id, mode: room.mode, categories: room.categories.join(",") } });
+}
+
+/** Shown in the room when the call can't connect, with a way to fix it. */
+function CallProblem({ call }: { call: CallState }) {
+  if (!call.error) return null;
+  return (
+    <View style={{ backgroundColor: c.surface, borderRadius: 18, padding: 14, gap: 10 }}>
+      <Text variant="small">{call.error}</Text>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <Button small title="Try again" onPress={call.retry} />
+        {call.blocked ? <Button small kind="outline" title="Open settings" onPress={() => Linking.openSettings()} /> : null}
+      </View>
+    </View>
+  );
+}
+
+/** Mic, camera and flip. A muted mic or camera is shown in the night's accent. */
+function MicCamButtons({ call }: { call: CallState }) {
+  return (
+    <>
+      <IconButton
+        name={call.micOn ? "mic" : "micOff"}
+        label={call.micOn ? "Mute microphone" : "Unmute microphone"}
+        size={52}
+        bg={call.micOn ? undefined : c.text}
+        color={call.micOn ? undefined : c.bg}
+        onPress={call.toggleMic}
+      />
+      <IconButton
+        name={call.camOn ? "cam" : "camOff"}
+        label={call.camOn ? "Turn camera off" : "Turn camera on"}
+        size={52}
+        bg={call.camOn ? undefined : c.text}
+        color={call.camOn ? undefined : c.bg}
+        onPress={call.toggleCam}
+      />
+      <IconButton name="flip" label="Flip camera" size={52} onPress={call.flipCamera} />
+    </>
+  );
+}
+
+function CallControls({ call }: { call: CallState }) {
+  return (
+    <View style={{ flexDirection: "row", justifyContent: "center", gap: 14 }}>
+      <MicCamButtons call={call} />
+    </View>
+  );
+}
+
+function Lobby({ room, call }: { room: Room; call: CallState }) {
   const start = useMutation(api.rooms.start);
   const leave = useMutation(api.rooms.leave);
   const end = useMutation(api.rooms.end);
@@ -206,40 +279,31 @@ function Lobby({ room, call, onlineIds }: { room: Room; call: CallState; onlineI
       </View>
       <View style={{ gap: 4 }}>
         <Text soft>
-          {room.title}, {room.questionLimit} questions{room.adultMode ? ", 18+ mode" : ""}
+          {room.title}, {plural(room.questionLimit, "question")}{room.adultMode ? ", 18+ mode" : ""}
         </Text>
         <Text variant="title">Waiting for everyone</Text>
       </View>
-      <VideoTiles members={room.members} meId={room.me._id} call={call} />
-      {call.error ? <Text soft>{call.error}</Text> : null}
-      <View style={{ gap: 14 }}>
-        {room.members.map((m) => (
-          <View key={m._id} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <Avatar id={m._id} name={m.name} url={m.avatarUrl} dot={onlineIds.has(m._id) ? palette.lilac : null} />
-            <View>
-              <Text variant="bodyStrong">{m.name}</Text>
-              <Text variant="small" soft>
-                {m.isHost ? "Host. " : ""}
-                {onlineIds.has(m._id) ? "Here" : "Joining…"}
-              </Text>
-            </View>
+      <VideoTiles members={room.members} meId={room.me._id} call={call} style={{ flex: 1 }} />
+      <CallProblem call={call} />
+      <CallControls call={call} />
+      {room.pendingInvites.length ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View style={{ flexDirection: "row" }}>
+            {room.pendingInvites.map((p, i) => (
+              <View key={p._id} style={{ marginLeft: i ? -10 : 0, borderRadius: 18, borderWidth: 2, borderColor: c.bg }}>
+                <Avatar id={p._id} name={p.name} url={p.avatarUrl} size={32} />
+              </View>
+            ))}
           </View>
-        ))}
-        {room.pendingInvites.map((p) => (
-          <View key={p._id} style={{ flexDirection: "row", alignItems: "center", gap: 12, opacity: 0.7 }}>
-            <Avatar id={p._id} name={p.name} url={p.avatarUrl} />
-            <View>
-              <Text variant="bodyStrong">{p.name}</Text>
-              <Text variant="small" soft>
-                Invited
-              </Text>
-            </View>
-          </View>
-        ))}
-      </View>
-      <View style={{ marginTop: "auto", gap: 10 }}>
+          <Text variant="small" soft style={{ flex: 1 }}>
+            Invited {waitingFor.join(" and ")}
+          </Text>
+        </View>
+      ) : null}
+      <View style={{ gap: 10 }}>
         {room.me.isHost ? (
           <>
+            {seatsFree(room) ? <Button title="Invite friends" kind="outline" onPress={() => openInvite(room)} /> : null}
             <Button title="Start game" onPress={() => start({ roomId: room._id })} />
             {waitingFor.length ? (
               <Text variant="small" soft style={{ textAlign: "center" }}>
@@ -257,24 +321,56 @@ function Lobby({ room, call, onlineIds }: { room: Room; call: CallState; onlineI
   );
 }
 
+/**
+ * The host's deck moves show on their phone straight away; the server catches
+ * up a moment later, and undoes the move if it refused it.
+ */
+function useDeckMoves(roomId: string) {
+  const next = useMutation(api.rooms.next).withOptimisticUpdate((store) => {
+    const room = store.getQuery(api.rooms.get, { roomId });
+    if (!room) return;
+    const index = room.currentIndex + 1;
+    if (index >= room.questionLimit) return;
+    if (index < room.revealedCount) {
+      store.setQuery(api.rooms.get, { roomId }, { ...room, currentIndex: index });
+    } else if (room.upcoming?.index === index) {
+      store.setQuery(api.rooms.get, { roomId }, {
+        ...room,
+        currentIndex: index,
+        revealedCount: index + 1,
+        questions: [...room.questions, room.upcoming],
+        upcoming: null,
+      });
+    }
+  });
+  const goTo = useMutation(api.rooms.goTo).withOptimisticUpdate((store, { index }) => {
+    const room = store.getQuery(api.rooms.get, { roomId });
+    if (room && index >= 0 && index < room.revealedCount) store.setQuery(api.rooms.get, { roomId }, { ...room, currentIndex: index });
+  });
+  return { next, goTo };
+}
+
 function Live({ room, call, onlineIds }: { room: Room; call: CallState; onlineIds: Set<string> }) {
-  const next = useMutation(api.rooms.next);
-  const goTo = useMutation(api.rooms.goTo);
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { next, goTo } = useDeckMoves(id);
   const leave = useMutation(api.rooms.leave);
   const end = useMutation(api.rooms.end);
   const messages = useQuery(api.messages.list, { roomId: room._id });
   const [chatOpen, setChatOpen] = useState(false);
   const [deckOpen, setDeckOpen] = useState(false);
-  const [seenCount, setSeenCount] = useState(0);
-  const unread = chatOpen ? 0 : Math.max(0, (messages?.length ?? 0) - seenCount);
+  // Unread = other people's messages newer than when chat was last closed.
+  const [seenAt, setSeenAt] = useState(0);
+  const unread = chatOpen ? 0 : (messages ?? []).filter((m) => !m.mine && m.createdAt > seenAt).length;
   const openChat = () => setChatOpen(true);
   const closeChat = () => {
-    setSeenCount(messages?.length ?? 0);
+    setSeenAt(Math.max(seenAt, ...(messages ?? []).map((m) => m.createdAt)));
     setChatOpen(false);
   };
+  // Short screens drop the card illustration so the question always fits.
+  const { height } = useWindowDimensions();
 
   const current = room.questions.find((q) => q.index === room.currentIndex) ?? null;
-  const fail = (e: unknown) => Alert.alert("Couldn't move the deck", errorMessage(e));
+  const fail = (e: unknown) => showError("Couldn't move the deck", e);
 
   return (
     <View style={{ flex: 1, padding: 20, paddingTop: 8, gap: 16 }}>
@@ -286,17 +382,26 @@ function Live({ room, call, onlineIds }: { room: Room; call: CallState; onlineId
             {room.adultMode ? ", 18+" : ""}
           </Text>
         </View>
-        <Text variant="small" soft>
-          {room.me.isHost ? "You're hosting" : `${room.host?.name ?? "The host"} is leading the deck`}
-        </Text>
+        {room.me.isHost && seatsFree(room) ? (
+          <Pressable accessibilityRole="button" onPress={() => openInvite(room)} hitSlop={10}>
+            <Text variant="smallStrong" color={palette.lilac}>
+              Invite friends
+            </Text>
+          </Pressable>
+        ) : (
+          <Text variant="small" soft>
+            {room.me.isHost ? "You're hosting" : `${room.host?.name ?? "The host"} is leading the deck`}
+          </Text>
+        )}
       </View>
-      <VideoTiles members={room.members} meId={room.me._id} call={call} />
+      <VideoTiles members={room.members} meId={room.me._id} call={call} style={{ height: Math.max(170, Math.round(height * 0.3)) }} />
+      <CallProblem call={call} />
       <SwipeDeck
         question={current}
         counter={`${room.currentIndex + 1} of ${room.questionLimit}`}
         isHost={room.me.isHost}
         canGoBack={room.currentIndex > 0}
-        sceneHeight={80}
+        sceneHeight={height < 760 ? 0 : 80}
         onNext={() => next({ roomId: room._id }).catch(fail)}
         onPrevious={() => goTo({ roomId: room._id, index: room.currentIndex - 1 }).catch(fail)}
       />
@@ -319,9 +424,7 @@ function Live({ room, call, onlineIds }: { room: Room; call: CallState; onlineId
         </View>
       ) : null}
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-        <IconButton name={call.micOn ? "mic" : "micOff"} label={call.micOn ? "Mute microphone" : "Unmute microphone"} size={52} onPress={call.toggleMic} />
-        <IconButton name={call.camOn ? "cam" : "camOff"} label={call.camOn ? "Turn camera off" : "Turn camera on"} size={52} onPress={call.toggleCam} />
-        <IconButton name="flip" label="Flip camera" size={52} onPress={call.flipCamera} />
+        <MicCamButtons call={call} />
         <IconButton name="chat" label={unread ? `Open chat, ${unread} new` : "Open chat"} size={52} badge={unread} onPress={openChat} />
         {room.me.isHost ? <IconButton name="deck" label="Deck overview" size={52} onPress={() => setDeckOpen(true)} /> : null}
         <IconButton
@@ -357,10 +460,15 @@ function Live({ room, call, onlineIds }: { room: Room; call: CallState; onlineId
 
 function GameOver({ room }: { room: Room }) {
   const create = useMutation(api.rooms.create);
+  const removeMessage = useMutation(api.messages.remove);
+  const messages = useQuery(api.messages.list, { roomId: room._id });
   const [busy, setBusy] = useState(false);
   const others = room.members.filter((m) => m._id !== room.me._id);
+  // Replay with whoever was still there at the end; a room holds 4, including you.
+  const replayWith = others.filter((m) => m.leftAt === null).slice(0, 3);
   const minutes = room.startedAt && room.endedAt ? Math.max(1, Math.round((room.endedAt - room.startedAt) / 60000)) : null;
   const played = room.revealedCount;
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
   const again = async () => {
     setBusy(true);
@@ -370,43 +478,82 @@ function GameOver({ room }: { room: Room }) {
         categories: room.categories,
         questionLimit: room.questionLimit,
         adultMode: false,
-        inviteeIds: others.map((o) => o._id),
+        inviteeIds: replayWith.map((o) => o._id),
       });
       router.replace({ pathname: "/room/[id]", params: { id: roomId } });
     } catch (e) {
-      Alert.alert("Couldn't start another round", errorMessage(e));
+      showError("Couldn't start another round", e);
     } finally {
       setBusy(false);
     }
   };
 
+  const confirmDelete = (messageId: Id<"messages">) =>
+    showDialog("Delete this message?", "It's removed for everyone who played.", [
+      { label: "Cancel", kind: "cancel" },
+      { label: "Delete", kind: "destructive", onPress: () => removeMessage({ messageId }).catch((e) => showError("Couldn't delete", e)) },
+    ]);
+
   return (
-    <View style={{ flex: 1, padding: 20, gap: 20 }}>
-      <View style={{ marginTop: 40, gap: 12 }}>
-        <Text style={{ fontFamily: "Gloock_400Regular", fontSize: 88, lineHeight: 92, fontVariant: ["tabular-nums"] }} color={palette.lilac}>
-          {played}/{room.questionLimit}
-        </Text>
-        <Text variant="display">{played >= room.questionLimit ? "That's the whole deck" : "Game over"}</Text>
-        <Text soft>
-          You played {room.title}
-          {others.length ? ` with ${others.map((o) => o.name).join(", ")}` : ""}
-          {minutes ? ` for ${minutes} ${minutes === 1 ? "minute" : "minutes"}` : ""}.
-        </Text>
-      </View>
-      <View style={{ flexDirection: "row", gap: 6 }} accessibilityElementsHidden>
-        {Array.from({ length: room.questionLimit }, (_, i) => (
-          <View key={i} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: i < played ? palette.lilac : c.surface }} />
-        ))}
-      </View>
-      <View style={{ backgroundColor: c.surface, borderRadius: 22, padding: 18, gap: 6 }}>
-        <Text variant="bodyStrong">Saved to your history</Text>
-        <Text variant="small" soft>
-          The questions and chat from this game are kept in your history. You can delete your messages any time.
-        </Text>
-      </View>
-      <View style={{ marginTop: "auto", gap: 12 }}>
-        {others.length ? <Button title="Play again with the same people" loading={busy} onPress={again} /> : null}
-        <Button title="Back to home" kind="outline" onPress={() => router.replace("/")} />
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, gap: 20 }}>
+        <View style={{ marginTop: 40, gap: 12 }}>
+          <Text style={{ fontFamily: "Gloock_400Regular", fontSize: 88, lineHeight: 92, fontVariant: ["tabular-nums"] }} color={palette.lilac}>
+            {played}/{room.questionLimit}
+          </Text>
+          <Text variant="display">{played >= room.questionLimit ? "That's the whole deck" : "Game over"}</Text>
+          <Text soft>
+            You played {room.title}
+            {others.length ? ` with ${others.map((o) => o.name).join(", ")}` : ""}
+            {minutes ? ` for ${minutes} ${minutes === 1 ? "minute" : "minutes"}` : ""}.
+          </Text>
+        </View>
+        <View style={{ flexDirection: "row", gap: 6 }} accessibilityElementsHidden>
+          {Array.from({ length: room.questionLimit }, (_, i) => (
+            <View key={i} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: i < played ? palette.lilac : c.surface }} />
+          ))}
+        </View>
+
+        {room.questions.length ? (
+          <View style={{ gap: 10 }}>
+            <Text variant="bodyStrong">Questions</Text>
+            {room.questions.map((q) => (
+              <View key={q._id} style={{ flexDirection: "row", gap: 12 }}>
+                <View style={{ width: 6, borderRadius: 3, backgroundColor: CATEGORIES[q.category].color }} />
+                <Text style={{ flex: 1 }}>{q.text}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        <View style={{ gap: 10 }}>
+          <Text variant="bodyStrong">Chat</Text>
+          {messages === undefined ? <SkeletonMessages /> : null}
+          {messages?.length === 0 ? <Text soft>No one wrote anything in the chat.</Text> : null}
+          {(messages ?? []).map((m) => (
+            <Pressable
+              key={m._id}
+              disabled={!m.mine}
+              accessibilityHint={m.mine ? "Long-press to delete" : undefined}
+              onLongPress={() => confirmDelete(m._id)}
+              style={{ backgroundColor: c.surface, borderRadius: 16, padding: 12, gap: 2 }}
+            >
+              <Text variant="small" soft>
+                {m.mine ? "You" : (m.author?.name ?? "Someone")}
+              </Text>
+              <Text>{m.body}</Text>
+            </Pressable>
+          ))}
+          {messages?.some((m) => m.mine) ? (
+            <Text variant="small" soft>
+              Long-press one of your messages to delete it.
+            </Text>
+          ) : null}
+        </View>
+      </ScrollView>
+      <View style={{ padding: 20, paddingTop: 8, gap: 12 }}>
+        {replayWith.length ? <Button title="Play again with the same people" loading={busy} onPress={again} /> : null}
+        <Button title="Back" kind="outline" onPress={goBack} />
       </View>
     </View>
   );

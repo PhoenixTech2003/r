@@ -2,28 +2,46 @@ import { MAX_ROOM_MEMBERS } from "@r/shared";
 import { useMutation, useQuery } from "convex/react";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { Icon } from "@/components/Icon";
 import { Avatar, Button, EmptyState, Screen, Text, TopBar } from "@/components/ui";
+import { SkeletonRows } from "@/components/Skeleton";
 import { api, type Id } from "@/lib/api";
-import { errorMessage } from "@/lib/errors";
 import { parseCategories, parseCount, type GameParams } from "@/lib/gameParams";
 import { useColors } from "@/theme/ThemeProvider";
+import { showError } from "@/components/Dialog";
 
 export default function InviteFriends() {
   const c = useColors();
-  const params = useLocalSearchParams<GameParams>();
+  // Two uses: picking people for a new room, or (with roomId) adding people to an open one.
+  const params = useLocalSearchParams<GameParams & { roomId?: string }>();
   const friends = useQuery(api.friends.list);
+  const room = useQuery(api.rooms.get, params.roomId ? { roomId: params.roomId } : "skip");
   const create = useMutation(api.rooms.create);
-  const [picked, setPicked] = useState<Id<"profiles">[]>([]);
+  const inviteMore = useMutation(api.rooms.invite);
+  const [picked, setPicked] = useState<Id<"profiles">[]>(params.invite ? [params.invite as Id<"profiles">] : []);
   const [busy, setBusy] = useState(false);
-  const spots = MAX_ROOM_MEMBERS - 1;
+  const inRoom = new Set<string>([...(room?.members ?? []), ...(room?.pendingInvites ?? [])].map((p) => p._id));
+  const taken = params.roomId ? Math.max(1, inRoom.size) : 1;
+  const spots = MAX_ROOM_MEMBERS - taken;
+  const choices = (friends ?? []).filter((f) => !inRoom.has(f._id));
 
   const toggle = (id: Id<"profiles">) =>
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= spots ? p : [...p, id]));
 
   const open = async () => {
     setBusy(true);
+    if (params.roomId) {
+      try {
+        await inviteMore({ roomId: params.roomId as Id<"rooms">, userIds: picked });
+        router.back();
+      } catch (e) {
+        showError("Couldn't send invites", e);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     try {
       const roomId = await create({
         mode: params.mode === "custom" ? "custom" : "standard",
@@ -36,7 +54,7 @@ export default function InviteFriends() {
       router.dismissAll();
       router.replace({ pathname: "/room/[id]", params: { id: roomId } });
     } catch (e) {
-      Alert.alert("Couldn't open the room", errorMessage(e));
+      showError("Couldn't open the room", e);
     } finally {
       setBusy(false);
     }
@@ -48,15 +66,19 @@ export default function InviteFriends() {
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
         <Text variant="title">Who’s playing?</Text>
         <Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>
-          {picked.length + 1} of {MAX_ROOM_MEMBERS}
+          {picked.length + taken} of {MAX_ROOM_MEMBERS}
         </Text>
       </View>
       <Text soft>Rooms hold up to {MAX_ROOM_MEMBERS} people, including you. Invites stay open until the game ends.</Text>
       <ScrollView>
-        {friends?.length === 0 ? (
-          <EmptyState title="No friends to invite yet" body="You can still open the room and invite people later." />
+        {friends === undefined ? <SkeletonRows count={4} /> : null}
+        {friends !== undefined && choices.length === 0 ? (
+          <EmptyState
+            title={params.roomId ? "Everyone’s already invited" : "No friends to invite yet"}
+            body={params.roomId ? "Add more friends to invite them here." : "You can still open the room and invite people later."}
+          />
         ) : null}
-        {(friends ?? []).map((f) => {
+        {choices.map((f) => {
           const on = picked.includes(f._id);
           const full = !on && picked.length >= spots;
           return (
@@ -84,7 +106,14 @@ export default function InviteFriends() {
       </ScrollView>
       <View style={{ paddingBottom: 8 }}>
         <Button
-          title={picked.length ? `Invite ${picked.length} and open the room` : "Open the room"}
+          title={
+            params.roomId
+              ? `Send ${picked.length === 1 ? "invite" : "invites"}`
+              : picked.length
+                ? `Invite ${picked.length} and open the room`
+                : "Open the room"
+          }
+          disabled={!!params.roomId && picked.length === 0}
           loading={busy}
           onPress={open}
         />

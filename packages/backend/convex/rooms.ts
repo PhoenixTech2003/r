@@ -1,3 +1,4 @@
+import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import {
   CATEGORIES,
@@ -8,7 +9,7 @@ import {
 } from "@r/shared";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
+import { internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import {
   activeMembers,
   areFriends,
@@ -16,6 +17,7 @@ import {
   getMembership,
   isBlockedEitherWay,
   publicProfile,
+  type PublicProfile,
   requireActiveMember,
   requireHost,
   requireProfile,
@@ -132,11 +134,13 @@ export const invite = mutation({
 
 /** Everything the room screen needs. Cards the host hasn't reached yet stay hidden. */
 export const get = query({
-  args: { roomId: v.id("rooms") },
-  handler: async (ctx, { roomId }) => {
+  // A plain string, so a broken or old link shows "not available" instead of throwing.
+  args: { roomId: v.string() },
+  handler: async (ctx, args) => {
     const me = await requireProfile(ctx);
-    const room = await ctx.db.get(roomId);
-    if (!room) return null;
+    const roomId = ctx.db.normalizeId("rooms", args.roomId);
+    const room = roomId ? await ctx.db.get(roomId) : null;
+    if (!roomId || !room) return null;
     const membership = await getMembership(ctx, roomId, me._id);
     const invite = await ctx.db
       .query("invites")
@@ -145,13 +149,19 @@ export const get = query({
       .first();
     if (!membership && !invite) return null;
 
+    // After a game ends, show everyone who played, not just who was left at the end.
+    const memberRows =
+      room.status === "ended"
+        ? await ctx.db.query("roomMembers").withIndex("by_room", (q) => q.eq("roomId", roomId)).collect()
+        : await activeMembers(ctx, roomId);
     const members = [];
-    for (const m of await activeMembers(ctx, roomId)) {
+    for (const m of memberRows) {
       const p = await ctx.db.get(m.userId);
       if (!p) continue;
       members.push({
         ...(await publicProfile(ctx, p)),
         joinedAt: m.joinedAt,
+        leftAt: m.leftAt ?? null,
         isHost: p._id === room.hostId,
         agoraUid: agoraUid(p._id),
       });
@@ -168,6 +178,14 @@ export const get = query({
       .query("questions")
       .withIndex("by_room_index", (q) => q.eq("roomId", roomId).lt("index", room.revealedCount))
       .collect();
+    // The host's phone holds the next card in hand so a swipe shows it at once.
+    const upcoming =
+      room.hostId === me._id && room.status === "live"
+        ? await ctx.db
+            .query("questions")
+            .withIndex("by_room_index", (q) => q.eq("roomId", roomId).eq("index", room.revealedCount))
+            .unique()
+        : null;
     const custom = room.customGameId ? await ctx.db.get(room.customGameId) : null;
     const host = members.find((m) => m.isHost) ?? null;
     return {
@@ -193,6 +211,9 @@ export const get = query({
         category: q.category,
         answered: q.answeredAt !== undefined,
       })),
+      upcoming: upcoming
+        ? { _id: upcoming._id, index: upcoming.index, text: upcoming.text, category: upcoming.category, answered: false }
+        : null,
       me: {
         _id: me._id,
         isHost: room.hostId === me._id,
@@ -449,7 +470,60 @@ export const setAdultMode = mutation({
   },
 });
 
-/** Finished games you played in, newest first. */
+/** The other players in a room, for the history cards. */
+async function otherPlayers(ctx: QueryCtx, roomId: Id<"rooms">, meId: Id<"profiles">) {
+  const others: PublicProfile[] = [];
+  for (const m of await ctx.db
+    .query("roomMembers")
+    .withIndex("by_room", (q) => q.eq("roomId", roomId))
+    .collect()) {
+    if (m.userId === meId) continue;
+    const p = await ctx.db.get(m.userId);
+    if (p) others.push(await publicProfile(ctx, p));
+  }
+  return others;
+}
+
+/**
+ * Finished games you played in, newest first, a page at a time. A page can
+ * come back with fewer games than asked for: rooms that haven't ended are
+ * skipped.
+ */
+export const historyPage = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const me = await requireProfile(ctx);
+    const memberships = await ctx.db
+      .query("roomMembers")
+      .withIndex("by_user", (q) => q.eq("userId", me._id))
+      .order("desc")
+      .paginate(paginationOpts);
+    const page = [];
+    for (const m of memberships.page) {
+      const room = await ctx.db.get(m.roomId);
+      if (!room || room.status !== "ended") continue;
+      const others = await otherPlayers(ctx, room._id, me._id);
+      const custom = room.customGameId ? await ctx.db.get(room.customGameId) : null;
+      page.push({
+        roomId: room._id,
+        title: roomTitle(room, custom?.name),
+        categories: room.categories,
+        with: others.map((o) => o.name),
+        people: others,
+        questionsPlayed: room.revealedCount,
+        questionLimit: room.questionLimit,
+        startedAt: room.startedAt ?? room.createdAt,
+        endedAt: room.endedAt ?? room.createdAt,
+      });
+    }
+    return { ...memberships, page };
+  },
+});
+
+/**
+ * The 30 most recent finished games. Kept for app versions from before
+ * `historyPage`; remove once they have all updated.
+ */
 export const history = query({
   args: {},
   handler: async (ctx) => {
@@ -463,21 +537,22 @@ export const history = query({
     for (const m of memberships) {
       const room = await ctx.db.get(m.roomId);
       if (!room || room.status !== "ended") continue;
-      const others = [];
+      const others: PublicProfile[] = [];
       for (const om of await ctx.db
         .query("roomMembers")
         .withIndex("by_room", (q) => q.eq("roomId", room._id))
         .collect()) {
         if (om.userId === me._id) continue;
         const p = await ctx.db.get(om.userId);
-        if (p) others.push(p.name);
+        if (p) others.push(await publicProfile(ctx, p));
       }
       const custom = room.customGameId ? await ctx.db.get(room.customGameId) : null;
       out.push({
         roomId: room._id,
         title: roomTitle(room, custom?.name),
         categories: room.categories,
-        with: others,
+        with: others.map((o) => o.name),
+        people: others,
         questionsPlayed: room.revealedCount,
         questionLimit: room.questionLimit,
         startedAt: room.startedAt ?? room.createdAt,
@@ -485,6 +560,30 @@ export const history = query({
       });
     }
     return out;
+  },
+});
+
+/** Totals across every finished game you played in, for the History summary. */
+export const historyStats = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requireProfile(ctx);
+    let games = 0;
+    let questions = 0;
+    const people = new Set<string>();
+    for await (const m of ctx.db.query("roomMembers").withIndex("by_user", (q) => q.eq("userId", me._id))) {
+      const room = await ctx.db.get(m.roomId);
+      if (!room || room.status !== "ended") continue;
+      games++;
+      questions += room.revealedCount;
+      for (const om of await ctx.db
+        .query("roomMembers")
+        .withIndex("by_room", (q) => q.eq("roomId", room._id))
+        .collect()) {
+        if (om.userId !== me._id) people.add(om.userId);
+      }
+    }
+    return { games, questions, people: people.size };
   },
 });
 

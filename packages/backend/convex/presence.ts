@@ -25,7 +25,13 @@ export const heartbeat = mutation({
     if (userId !== me._id) fail("You can only send your own presence.");
     if (roomId !== APP_ROOM) {
       const membership = await getMembership(ctx, roomId as Id<"rooms">, me._id);
-      if (!membership || membership.leftAt !== undefined) fail("You're not in this game.");
+      if (!membership) fail("You're not in this game.");
+      if (membership.leftAt !== undefined) {
+        // A heartbeat that was in flight when they left: answer it, but don't count them as here.
+        const tokens = await presence.heartbeat(ctx, roomId, userId, sessionId, interval);
+        await presence.disconnect(ctx, tokens.sessionToken);
+        return tokens;
+      }
     } else {
       const rooms = await presence.listUser(ctx, me._id, true);
       const wasOnline = rooms.some((r) => r.roomId === APP_ROOM);

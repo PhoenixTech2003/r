@@ -189,7 +189,13 @@ export function QuestionCard({
         ) : null}
       </View>
       {sceneHeight > 0 ? <Scene id={category} height={sceneHeight} /> : null}
-      <Text style={{ fontFamily: fonts.display, fontSize: 23, lineHeight: 28 }} color={c.ink}>
+      <Text
+        style={{ fontFamily: fonts.display, fontSize: 23, lineHeight: 28, flexShrink: 1 }}
+        color={c.ink}
+        numberOfLines={8}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+      >
         {text}
       </Text>
       {hint ? (

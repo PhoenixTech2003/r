@@ -1,14 +1,18 @@
 import { useMutation, useQuery } from "convex/react";
+import Constants from "expo-constants";
+import * as Updates from "expo-updates";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { AvatarPicker } from "@/components/AvatarPicker";
+import { Skeleton } from "@/components/Skeleton";
 import { Button, Section, Segmented, Screen, Text, Toggle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
-import { errorMessage } from "@/lib/errors";
 import { uploadImage } from "@/lib/upload";
+import { fetchLatestUpdate, restartApp, updatesActive } from "@/updates";
 import { useTheme, type Appearance } from "@/theme/ThemeProvider";
+import { showDialog, showError } from "@/components/Dialog";
 
 export default function You() {
   const { appearance, setAppearance, colors: c } = useTheme();
@@ -19,16 +23,37 @@ export default function You() {
   const update = useMutation(api.profiles.update);
   const uploadUrl = useMutation(api.profiles.generateAvatarUploadUrl);
   const [saving, setSaving] = useState(false);
-  if (!me) return null;
+  if (!me) {
+    return (
+      <Screen edges={["top"]}>
+        <View style={{ gap: 14 }} accessibilityLabel="Loading settings" accessible>
+          <Text variant="title" style={{ marginBottom: 6 }}>
+            Settings
+          </Text>
+          <Section>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+              <Skeleton width={72} height={72} radius={36} />
+              <View style={{ flex: 1, gap: 8 }}>
+                <Skeleton width="60%" height={20} />
+                <Skeleton width="40%" height={14} />
+              </View>
+            </View>
+          </Section>
+          <Skeleton height={120} radius={22} />
+          <Skeleton height={160} radius={22} />
+        </View>
+      </Screen>
+    );
+  }
 
   const toggleAdult = (on: boolean) => {
-    if (!on) return setAdult({ on }).catch((e) => Alert.alert("Couldn't change 18+ mode", errorMessage(e)));
-    Alert.alert(
+    if (!on) return setAdult({ on }).catch((e) => showError("Couldn't change 18+ mode", e));
+    showDialog(
       "Turn on 18+ mode?",
       "This allows more intimate Romance & Intimacy questions. It's only used in games where everyone has it on.",
       [
-        { text: "Cancel", style: "cancel" },
-        { text: "Turn on", onPress: () => setAdult({ on: true }).catch((e) => Alert.alert("Couldn't turn on 18+ mode", errorMessage(e))) },
+        { label: "Cancel", kind: "cancel" },
+        { label: "Turn on", onPress: () => setAdult({ on: true }).catch((e) => showError("Couldn't turn on 18+ mode", e)) },
       ],
     );
   };
@@ -49,7 +74,7 @@ export default function You() {
                 try {
                   await update({ avatarId: await uploadImage(await uploadUrl(), img.uri, img.mimeType) });
                 } catch (e) {
-                  Alert.alert("Couldn't update your photo", errorMessage(e));
+                  showError("Couldn't update your photo", e);
                 } finally {
                   setSaving(false);
                 }
@@ -107,8 +132,52 @@ export default function You() {
           <Text variant="bodyStrong">Blocked people</Text>
           <Text soft>{blocked?.length ?? 0}</Text>
         </Pressable>
+        <AppVersion />
         <Button title="Sign out" kind="outline" onPress={() => authClient.signOut()} style={{ borderColor: c.rule }} />
       </ScrollView>
     </Screen>
+  );
+}
+
+/** What this install is running, and a way to fetch the latest OTA update. */
+function AppVersion() {
+  const [checking, setChecking] = useState(false);
+  const running = Updates.isEmbeddedLaunch
+    ? "Built into this install"
+    : `${Updates.updateId?.slice(0, 8)}${Updates.createdAt ? `, ${Updates.createdAt.toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}`;
+
+  const check = async () => {
+    setChecking(true);
+    try {
+      const ready = await fetchLatestUpdate();
+      if (ready) {
+        showDialog("Update downloaded", "Restart to use it now, or it applies next time you open R.", [
+          { label: "Later", kind: "cancel" },
+          { label: "Restart", onPress: () => void restartApp() },
+        ]);
+      } else {
+        showDialog("You’re on the latest version");
+      }
+    } catch (e) {
+      showError("Couldn't check for updates", e);
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  return (
+    <Section title="App version">
+      <View style={{ gap: 2 }}>
+        <Text>
+          Version {Constants.expoConfig?.version}, {Updates.channel ?? "development"}
+        </Text>
+        <Text variant="small" soft>
+          Update: {updatesActive ? running : "loaded from Metro"}
+        </Text>
+      </View>
+      {updatesActive ? (
+        <Button small kind="outline" title={checking ? "Checking…" : "Check for updates"} disabled={checking} onPress={check} />
+      ) : null}
+    </Section>
   );
 }

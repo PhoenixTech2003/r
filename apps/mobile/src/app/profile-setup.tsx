@@ -1,10 +1,10 @@
 import { useMutation } from "convex/react";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, ScrollView, View } from "react-native";
 import { AvatarPicker, type PickedImage } from "@/components/AvatarPicker";
+import { DateField } from "@/components/DateField";
 import { Button, Field, Screen, Text } from "@/components/ui";
 import { api } from "@/lib/api";
-import { parseBirthDate } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
 import { uploadImage } from "@/lib/upload";
 import { authClient } from "@/lib/auth-client";
@@ -15,14 +15,13 @@ export default function ProfileSetup() {
   const [photo, setPhoto] = useState<PickedImage | null>(null);
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
-  const [birth, setBirth] = useState("");
+  const [birthDate, setBirthDate] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
     setError(null);
-    const birthDate = parseBirthDate(birth);
-    if (birthDate === null) return setError("Enter your birth date as DD/MM/YYYY.");
+    if (birthDate === null) return setError("Choose your birth date.");
     setBusy(true);
     try {
       const avatarId = photo ? await uploadImage(await uploadUrl(), photo.uri, photo.mimeType) : undefined;
@@ -36,7 +35,7 @@ export default function ProfileSetup() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView contentContainerStyle={{ gap: 20, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
           <Text variant="title" style={{ marginTop: 12 }}>
             Set up your profile
@@ -50,17 +49,16 @@ export default function ProfileSetup() {
             autoCapitalize="none"
             helper="Friends find you by this."
           />
-          <Field
+          <DateField
             label="Birth date"
-            value={birth}
-            onChangeText={setBirth}
-            placeholder="DD/MM/YYYY"
-            keyboardType="numbers-and-punctuation"
+            value={birthDate}
+            onChange={setBirthDate}
+            placeholder="Choose your birth date"
             helper="Used only to check you're 18+ for 18+ mode. Never shown to anyone."
           />
           {error ? <Text color="#D6455F">{error}</Text> : null}
           <View style={{ marginTop: "auto", gap: 10 }}>
-            <Button title="Continue" onPress={submit} loading={busy} disabled={!name || !username || !birth} />
+            <Button title="Continue" onPress={submit} loading={busy} disabled={!name || !username || birthDate === null} />
             <Button title="Sign out" kind="ghost" onPress={() => authClient.signOut()} />
           </View>
         </ScrollView>

@@ -2,6 +2,8 @@ import { useMutation, useQuery } from "convex/react";
 import { router } from "expo-router";
 import { ScrollView, View } from "react-native";
 import { FriendRow } from "@/components/FriendRow";
+import { RequestActions } from "@/components/RequestActions";
+import { SkeletonRows } from "@/components/Skeleton";
 import { Button, EmptyState, Screen, Text } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useColors } from "@/theme/ThemeProvider";
@@ -10,7 +12,6 @@ export default function Alerts() {
   const c = useColors();
   const invites = useQuery(api.rooms.myInvites);
   const requests = useQuery(api.friends.incoming);
-  const respond = useMutation(api.friends.respond);
   const decline = useMutation(api.rooms.decline);
   const empty = invites?.length === 0 && requests?.length === 0;
 
@@ -18,6 +19,7 @@ export default function Alerts() {
     <Screen edges={["top"]} style={{ paddingHorizontal: 0 }}>
       <ScrollView contentContainerStyle={{ gap: 20, paddingHorizontal: 20, paddingBottom: 24 }}>
         <Text variant="title">Alerts</Text>
+        {invites === undefined || requests === undefined ? <SkeletonRows count={3} /> : null}
         {empty ? <EmptyState title="You're all caught up" body="Game invites and friend requests show up here." /> : null}
         {invites && invites.length > 0 ? (
           <View style={{ gap: 10 }}>
@@ -46,12 +48,7 @@ export default function Alerts() {
                 name={r.name}
                 subtitle={`@${r.username}`}
                 avatarUrl={r.avatarUrl}
-                right={
-                  <View style={{ flexDirection: "row", gap: 6 }}>
-                    <Button small title="Accept" onPress={() => respond({ friendshipId: r.friendshipId, accept: true })} />
-                    <Button small kind="secondary" title="Decline" onPress={() => respond({ friendshipId: r.friendshipId, accept: false })} />
-                  </View>
-                }
+                right={<RequestActions friendshipId={r.friendshipId} />}
               />
             ))}
           </View>

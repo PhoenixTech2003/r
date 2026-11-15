@@ -1,6 +1,6 @@
 import { fonts, type ThemeColors } from "@r/shared";
 import { Image } from "expo-image";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -14,8 +14,11 @@ import {
   type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { SvgXml } from "react-native-svg";
 import { useColors } from "@/theme/ThemeProvider";
 import { Icon, type IconName } from "./Icon";
+import { DECK_BG, QUIET_BG } from "./illustrations";
+import { SCENES } from "./scenes";
 
 type Variant = "display" | "title" | "heading" | "body" | "bodyStrong" | "small" | "smallStrong" | "label";
 
@@ -85,6 +88,7 @@ export function Button({
   onPress,
   kind = "primary",
   icon,
+  leading,
   loading,
   disabled,
   small,
@@ -94,6 +98,8 @@ export function Button({
   onPress?: () => void;
   kind?: ButtonKind;
   icon?: IconName;
+  /** Drawn where the icon goes, for things like brand logos. */
+  leading?: ReactNode;
   loading?: boolean;
   disabled?: boolean;
   small?: boolean;
@@ -124,7 +130,7 @@ export function Button({
         style,
       ]}
     >
-      {loading ? <ActivityIndicator color={fg} /> : icon ? <Icon name={icon} size={20} color={fg} /> : null}
+      {loading ? <ActivityIndicator color={fg} /> : icon ? <Icon name={icon} size={20} color={fg} /> : leading}
       <Text variant={small ? "smallStrong" : "bodyStrong"} color={fg}>
         {title}
       </Text>
@@ -259,25 +265,41 @@ export function Field({
   ...input
 }: TextInputProps & { label: string; helper?: string; error?: string | null }) {
   const c = useColors();
+  const secret = !!input.secureTextEntry;
+  const [revealed, setRevealed] = useState(false);
   return (
     <View style={{ gap: 6 }}>
       <Text variant="smallStrong">{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        placeholderTextColor={c.textSoft}
-        {...input}
-        style={{
-          height: 52,
-          borderRadius: 16,
-          borderWidth: 1.5,
-          borderColor: error ? c.accent : c.rule,
-          backgroundColor: c.card,
-          paddingHorizontal: 16,
-          fontFamily: fonts.body,
-          fontSize: 16,
-          color: c.text,
-        }}
-      />
+      <View>
+        <TextInput
+          accessibilityLabel={label}
+          placeholderTextColor={c.textSoft}
+          {...input}
+          secureTextEntry={secret && !revealed}
+          style={{
+            height: 52,
+            borderRadius: 16,
+            borderWidth: 1.5,
+            borderColor: error ? c.accent : c.rule,
+            backgroundColor: c.card,
+            paddingHorizontal: 16,
+            paddingRight: secret ? 52 : 16,
+            fontFamily: fonts.body,
+            fontSize: 16,
+            color: c.text,
+          }}
+        />
+        {secret ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={revealed ? "Hide password" : "Show password"}
+            onPress={() => setRevealed((r) => !r)}
+            style={{ position: "absolute", right: 4, top: 4, width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+          >
+            <Icon name={revealed ? "eyeOff" : "eye"} size={20} color={c.textSoft} />
+          </Pressable>
+        ) : null}
+      </View>
       {error ? (
         <Text variant="small" color={c.accent}>
           {error}
@@ -415,7 +437,61 @@ export function Loading() {
   );
 }
 
-export function EmptyState({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
+const SCENE_BG = { quiet: QUIET_BG, deck: DECK_BG } as const;
+const INK = "#4A1024";
+
+/**
+ * What a list says when it has nothing in it. With a `scene` it becomes an
+ * illustrated card, for the empty states people see most.
+ */
+export function EmptyState({
+  title,
+  body,
+  action,
+  scene,
+  cta,
+}: {
+  title: string;
+  body: string;
+  action?: ReactNode;
+  scene?: keyof typeof SCENE_BG;
+  cta?: { label: string; onPress: () => void };
+}) {
+  if (scene) {
+    return (
+      <View style={{ backgroundColor: SCENE_BG[scene], borderRadius: 24, overflow: "hidden", padding: 18, paddingTop: 12, gap: 6 }}>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ marginBottom: 4 }}>
+          <SvgXml xml={SCENES[scene]} width="100%" height={128} preserveAspectRatio="xMidYMax meet" />
+        </View>
+        <Text variant="heading" color={INK}>
+          {title}
+        </Text>
+        <Text color={INK} style={{ opacity: 0.85 }}>
+          {body}
+        </Text>
+        {cta ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={cta.onPress}
+            style={({ pressed }) => ({
+              alignSelf: "flex-start",
+              marginTop: 8,
+              height: 44,
+              paddingHorizontal: 18,
+              borderRadius: 22,
+              backgroundColor: INK,
+              justifyContent: "center",
+              opacity: pressed ? 0.85 : 1,
+            })}
+          >
+            <Text variant="smallStrong" color="#FBEDEC">
+              {cta.label}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+    );
+  }
   return (
     <View style={{ alignItems: "center", gap: 8, paddingVertical: 24 }}>
       <Text variant="heading" style={{ textAlign: "center" }}>

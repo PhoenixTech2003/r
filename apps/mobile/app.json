@@ -22,8 +22,9 @@
     },
     "android": {
       "package": "com.r.app",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-        "backgroundColor": "#FBEDEC",
+        "backgroundColor": "#4A1024",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -58,19 +59,37 @@
       [
         "expo-notifications",
         {
-          "color": "#4A1024"
+          "icon": "./assets/notification-icon.png",
+          "color": "#D6455F"
         }
       ],
       [
         "expo-image-picker",
         {
           "photosPermission": "R uses your photos so you can pick a profile picture.",
-          "microphonePermission": false
+          "microphonePermission": "R uses your microphone so people in your game can hear you."
         }
-      ]
+      ],
+      "./plugins/withGradleMemory"
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "9c424639-cfef-4caa-8f29-ba01a974aa39"
+      }
+    },
+    "owner": "retr0265",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/9c424639-cfef-4caa-8f29-ba01a974aa39",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }

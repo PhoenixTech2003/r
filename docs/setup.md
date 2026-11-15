@@ -22,7 +22,7 @@ Set with `pnpm exec convex env set NAME value` from `packages/backend`.
 
 ## Push notifications
 
-Push needs an Expo project id in `app.json` (`expo.extra.eas.projectId`), written by `eas init`. Without it the app skips push registration and everything else still works. Push only works in a development or store build on a real device.
+Push uses the Expo project id in `app.json` (`expo.extra.eas.projectId`, project `@retr0265/r`). Android push also needs FCM credentials uploaded to EAS (`eas credentials`). Builds and OTA updates are in [releases.md](releases.md). Push only works in a development or store build on a real device.
 
 ## Native builds
 

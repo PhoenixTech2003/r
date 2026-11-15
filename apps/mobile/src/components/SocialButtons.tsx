@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { Alert, Platform, View } from "react-native";
+import { Platform, View } from "react-native";
 import { authClient } from "@/lib/auth-client";
+import { GoogleLogo } from "./GoogleLogo";
 import { Button } from "./ui";
+import { showDialog } from "./Dialog";
 
 export function SocialButtons() {
   const [busy, setBusy] = useState<"apple" | "google" | null>(null);
@@ -9,7 +11,7 @@ export function SocialButtons() {
     setBusy(provider);
     try {
       const { error } = await authClient.signIn.social({ provider, callbackURL: "/" });
-      if (error) Alert.alert("Couldn't sign you in", error.message ?? "Try again.");
+      if (error) showDialog("Couldn't sign you in", error.message ?? "Try again.");
     } finally {
       setBusy(null);
     }
@@ -19,7 +21,7 @@ export function SocialButtons() {
       {Platform.OS === "ios" ? (
         <Button title="Continue with Apple" kind="outline" loading={busy === "apple"} onPress={() => go("apple")} />
       ) : null}
-      <Button title="Continue with Google" kind="outline" loading={busy === "google"} onPress={() => go("google")} />
+      <Button title="Continue with Google" kind="outline" leading={<GoogleLogo />} loading={busy === "google"} onPress={() => go("google")} />
     </View>
   );
 }

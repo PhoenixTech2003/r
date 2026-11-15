@@ -3,6 +3,8 @@
 ## Room chat
 
 - `convex/messages.ts`. Messages are kept with the room. People can delete their own messages (long press), and the host can clear the room's chat (`messages.clear`).
+- The chat button's unread badge counts other people's messages newer than when you last closed chat, so deleted messages don't throw it off.
+- Accept and Decline on friend requests (`components/RequestActions.tsx`) lock while the answer is sent, so double taps can't fail.
 - Typing `@` in `ChatSheet` lists the people in the room. Mentions are saved as profile ids, so they're highlighted and can trigger a push.
 
 ## Push notifications

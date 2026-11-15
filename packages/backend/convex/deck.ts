@@ -53,6 +53,7 @@ export const context = internalQuery({
       categories: room.categories,
       adultMode: room.adultMode,
       questionLimit: room.questionLimit,
+      hostId: room.hostId,
       avoid: avoid.slice(0, 80),
     };
   },
@@ -84,15 +85,30 @@ export const save = internalMutation({
   },
 });
 
+function shuffle<T>(items: T[]): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
+/**
+ * Deals each category's built-in questions in a shuffled order, using ones this
+ * group hasn't seen first. Only repeats once a category's whole set is used up.
+ */
 function fallbackFor(slots: CategoryId[], avoid: Set<string>) {
-  const used = new Set<string>();
+  const queues = new Map<CategoryId, string[]>();
   return slots.map((category) => {
-    const pool = FALLBACK_QUESTIONS[category];
-    const fresh = pool.filter((t) => !used.has(t) && !avoid.has(t));
-    const choices = fresh.length > 0 ? fresh : pool.filter((t) => !used.has(t));
-    const text = choices[Math.floor(Math.random() * choices.length)] ?? pool[0]!;
-    used.add(text);
-    return { text, category };
+    let queue = queues.get(category);
+    if (!queue?.length) {
+      const pool = FALLBACK_QUESTIONS[category];
+      const fresh = pool.filter((t) => !avoid.has(t));
+      queue = shuffle(!queue && fresh.length ? fresh : pool);
+      queues.set(category, queue);
+    }
+    return { text: queue.shift()!, category };
   });
 }
 
@@ -119,7 +135,8 @@ export const generate = internalAction({
       if (!process.env.DEEPSEEK_API_KEY) throw new Error("DEEPSEEK_API_KEY is not set");
       const { object } = await writer.generateObject(
         ctx,
-        {},
+        // The agent needs a user or thread; nothing is stored (saveMessages: "none").
+        { userId: info.hostId },
         {
           schema: z.object({
             questions: z.array(z.object({ category: z.enum(info.categories as [CategoryId, ...CategoryId[]]), text: z.string() })),

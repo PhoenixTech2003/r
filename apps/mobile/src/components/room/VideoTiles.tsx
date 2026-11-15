@@ -1,42 +1,61 @@
-import { darkTheme, fonts, palette } from "@r/shared";
-import { Text as RNText, View } from "react-native";
+import { darkTheme, palette } from "@r/shared";
+import { useState } from "react";
+import { View, type StyleProp, type ViewStyle } from "react-native";
 import { RenderModeType, RtcSurfaceView } from "react-native-agora";
 import type { CallState } from "@/hooks/useAgoraCall";
-import { Text } from "../ui";
+import { Icon } from "../Icon";
+import { Avatar, Text } from "../ui";
 
-export type TileMember = { _id: string; name: string; agoraUid: number; isHost: boolean };
+export type TileMember = { _id: string; name: string; agoraUid: number; isHost: boolean; avatarUrl?: string | null };
 
-const GRADIENT_COLORS = ["#4b2238", "#3a2d52", "#24403e", "#4a3c22"];
+const TILE_COLORS = ["#4b2238", "#3a2d52", "#24403e", "#4a3c22"];
+const GAP = 8;
+
+/**
+ * Picks the column count that gives the biggest tiles. Tiles stay between
+ * square and 3:5 portrait, so a phone camera's picture keeps the whole face.
+ */
+function grid(n: number, width: number, height: number) {
+  let best = { w: 0, h: 0 };
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    let w = (width - GAP * (cols - 1)) / cols;
+    let h = (height - GAP * (rows - 1)) / rows;
+    if (w > h) w = h;
+    if (w / h < 0.6) h = w / 0.6;
+    if (w * h > best.w * best.h) best = { w: Math.floor(w), h: Math.floor(h) };
+  }
+  return best;
+}
 
 function Tile({
   member,
-  uid,
   isMe,
   videoOn,
+  muted,
   speaking,
+  width,
   height,
-  compact,
 }: {
   member: TileMember;
-  uid: number;
   isMe: boolean;
   videoOn: boolean;
+  muted: boolean;
   speaking: boolean;
+  width: number;
   height: number;
-  compact?: boolean;
 }) {
-  const idx = Math.abs(member.agoraUid) % GRADIENT_COLORS.length;
+  const small = width < 120;
   return (
     <View
-      accessibilityLabel={`${member.name}${member.isHost ? ", host" : ""}${speaking ? ", talking" : ""}`}
+      accessible
+      accessibilityLabel={`${member.name}${isMe ? ", you" : ""}${member.isHost ? ", host" : ""}${muted ? ", muted" : speaking ? ", talking" : ""}`}
       style={{
-        flex: 1,
+        width,
         height,
-        borderRadius: compact ? 14 : 18,
+        borderRadius: small ? 16 : 22,
         overflow: "hidden",
-        backgroundColor: GRADIENT_COLORS[idx],
-        borderWidth: speaking ? 3 : 0,
-        borderColor: palette.lilac,
+        backgroundColor: TILE_COLORS[Math.abs(member.agoraUid) % TILE_COLORS.length],
         alignItems: "center",
         justifyContent: "center",
       }}
@@ -44,65 +63,106 @@ function Tile({
       {videoOn ? (
         <RtcSurfaceView
           style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
-          canvas={{ uid: isMe ? 0 : uid, renderMode: RenderModeType.RenderModeHidden }}
+          canvas={{ uid: isMe ? 0 : member.agoraUid, renderMode: RenderModeType.RenderModeHidden }}
           zOrderMediaOverlay
         />
       ) : (
-        <RNText style={{ fontFamily: fonts.display, fontSize: compact ? 24 : 34, color: darkTheme.text }}>
-          {member.name.slice(0, 1).toUpperCase()}
-        </RNText>
+        <Avatar id={member._id} name={member.name} url={member.avatarUrl} size={Math.min(88, Math.round(Math.min(width, height) * 0.42))} />
       )}
-      {!compact ? (
-        <Text variant="label" color={darkTheme.text} style={{ position: "absolute", left: 10, bottom: 8, fontSize: 12 }}>
-          {member.name}
-          {isMe ? " (you)" : ""}
-          {member.isHost ? " · host" : ""}
+      <View
+        style={{
+          position: "absolute",
+          left: 6,
+          bottom: 6,
+          maxWidth: width - 12,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 4,
+          backgroundColor: "rgba(30,13,22,0.6)",
+          borderRadius: 10,
+          paddingHorizontal: 7,
+          paddingVertical: 2,
+        }}
+      >
+        <Text variant="label" color={darkTheme.text} numberOfLines={1} style={{ fontSize: small ? 11 : 12, flexShrink: 1 }}>
+          {isMe ? "You" : member.name}
+          {member.isHost && !small ? ", host" : ""}
         </Text>
+      </View>
+      {muted ? (
+        <View
+          style={{
+            position: "absolute",
+            top: 6,
+            right: 6,
+            width: 26,
+            height: 26,
+            borderRadius: 13,
+            backgroundColor: "rgba(30,13,22,0.7)",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Icon name="micOff" size={15} color={darkTheme.text} />
+        </View>
+      ) : null}
+      {speaking ? (
+        <View
+          pointerEvents="none"
+          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderRadius: small ? 16 : 22, borderWidth: 3, borderColor: palette.lilac }}
+        />
       ) : null}
     </View>
   );
 }
 
-/** Two-by-two grid of call tiles, or a single compact row when the chat is open. */
+/**
+ * Everyone's camera, laid out like a video call: the tiles grow to fill the
+ * space they're given, staying portrait-friendly whether it's tall or short.
+ */
 export function VideoTiles({
   members,
   meId,
   call,
-  compact,
+  style,
 }: {
   members: TileMember[];
   meId: string;
   call: CallState;
-  compact?: boolean;
+  style?: StyleProp<ViewStyle>;
 }) {
+  const [size, setSize] = useState({ width: 0, height: 0 });
   const remote = new Set(call.remoteUids);
-  const tiles = members.map((m) => {
-    const isMe = m._id === meId;
-    const inCall = isMe || remote.has(m.agoraUid);
-    const videoOn = isMe ? call.camOn && call.status === "connected" : inCall && !call.videoOff.has(m.agoraUid);
-    const speaking = call.speaking.has(isMe ? 0 : m.agoraUid);
-    return { m, isMe, videoOn, speaking };
-  });
-  const height = compact ? 70 : 112;
-  const rows = compact ? [tiles] : [tiles.slice(0, 2), tiles.slice(2, 4)].filter((r) => r.length);
+  const { w, h } = grid(members.length, size.width, size.height);
   return (
-    <View style={{ gap: compact ? 6 : 8 }}>
-      {rows.map((row, i) => (
-        <View key={i} style={{ flexDirection: "row", gap: compact ? 6 : 8 }}>
-          {row.map((t) => (
-            <Tile
-              key={t.m._id}
-              member={t.m}
-              uid={t.m.agoraUid}
-              isMe={t.isMe}
-              videoOn={t.videoOn}
-              speaking={t.speaking}
-              height={height}
-              compact={compact}
-            />
-          ))}
+    <View
+      style={style}
+      onLayout={(e) => {
+        const { width, height } = e.nativeEvent.layout;
+        if (width !== size.width || height !== size.height) setSize({ width, height });
+      }}
+    >
+      {size.width > 0 ? (
+        <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignContent: "center", gap: GAP }}>
+          {members.map((m) => {
+            const isMe = m._id === meId;
+            const inCall = isMe ? call.status === "connected" : remote.has(m.agoraUid);
+            const uid = isMe ? 0 : m.agoraUid;
+            return (
+              <Tile
+                key={m._id}
+                member={m}
+                isMe={isMe}
+                videoOn={isMe ? call.camOn && inCall : inCall && !call.videoOff.has(uid)}
+                muted={isMe ? !call.micOn : inCall && call.audioOff.has(uid)}
+                speaking={call.speaking.has(uid)}
+                width={w}
+                height={h}
+              />
+            );
+          })}
         </View>
-      ))}
+      ) : null}
     </View>
   );
 }

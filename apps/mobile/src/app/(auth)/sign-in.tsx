@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, ScrollView, View } from "react-native";
 import { OrDivider } from "@/components/OrDivider";
 import { SocialButtons } from "@/components/SocialButtons";
 import { Button, Field, Screen, Text, TopBar } from "@/components/ui";
@@ -22,9 +22,9 @@ export default function SignIn() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView contentContainerStyle={{ gap: 20, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
-          <TopBar onBack={() => router.back()} />
+          <TopBar onBack={() => (router.canGoBack() ? router.back() : router.replace("/welcome"))} />
           <Text variant="title">Welcome back</Text>
           <SocialButtons />
           <OrDivider label="or use email" />
