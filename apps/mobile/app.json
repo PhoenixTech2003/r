@@ -70,7 +70,8 @@
           "microphonePermission": "R uses your microphone so people in your game can hear you."
         }
       ],
-      "./plugins/withGradleMemory"
+      "./plugins/withGradleMemory",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true

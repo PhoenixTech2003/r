@@ -5,17 +5,14 @@
   },
   "build": {
     "base": {
-      "pnpm": "11.24.0",
-      "env": {
-        "EXPO_PUBLIC_CONVEX_URL": "https://necessary-raven-815.convex.cloud",
-        "EXPO_PUBLIC_CONVEX_SITE_URL": "https://necessary-raven-815.convex.site"
-      }
+      "pnpm": "11.24.0"
     },
     "development": {
       "extends": "base",
       "channel": "development",
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "environment": "development"
     },
     "preview": {
       "extends": "base",
@@ -23,12 +20,14 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
-      }
+      },
+      "environment": "preview"
     },
     "production": {
       "extends": "base",
       "channel": "production",
-      "autoIncrement": true
+      "autoIncrement": true,
+      "environment": "production"
     }
   },
   "submit": {
