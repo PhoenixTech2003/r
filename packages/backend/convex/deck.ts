@@ -10,7 +10,7 @@ import { categoryId } from "./schema";
 
 const writer = new Agent(components.agent, {
   name: "Question writer",
-  languageModel: deepseek("deepseek-chat"),
+  languageModel: deepseek("deepseek-v4-flash"),
   instructions: [
     "You write conversation questions for R, an app where couples and friends talk face to face over video.",
     "Every question is open-ended (never yes/no), one sentence, written to the other person using 'you', 'we' or 'us'.",
@@ -138,6 +138,8 @@ export const generate = internalAction({
         // The agent needs a user or thread; nothing is stored (saveMessages: "none").
         { userId: info.hostId },
         {
+          // V4 thinks by default; deepseek-chat (which this replaces) didn't.
+          providerOptions: { deepseek: { thinking: { type: "disabled" } } },
           schema: z.object({
             questions: z.array(z.object({ category: z.enum(info.categories as [CategoryId, ...CategoryId[]]), text: z.string() })),
           }),
