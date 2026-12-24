@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { internalAction, internalQuery, mutation } from "./_generated/server";
+import { internalAction, internalMutation, internalQuery, mutation } from "./_generated/server";
 import { requireProfile } from "./lib";
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
@@ -48,6 +48,84 @@ export const tokensFor = internalQuery({
   },
 });
 
+export const registerWebPushSubscription = mutation({
+  args: {
+    endpoint: v.string(),
+    p256dh: v.string(),
+    auth: v.string(),
+    userAgent: v.optional(v.string()),
+  },
+  handler: async (ctx, { endpoint, p256dh, auth, userAgent }) => {
+    const me = await requireProfile(ctx);
+    const existing = await ctx.db
+      .query("webPushSubscriptions")
+      .withIndex("by_endpoint", (q) => q.eq("endpoint", endpoint))
+      .unique();
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        userId: me._id,
+        p256dh,
+        auth,
+        userAgent,
+        updatedAt: Date.now(),
+      });
+    } else {
+      await ctx.db.insert("webPushSubscriptions", {
+        userId: me._id,
+        endpoint,
+        p256dh,
+        auth,
+        userAgent,
+        updatedAt: Date.now(),
+      });
+    }
+  },
+});
+
+export const unregisterWebPushSubscription = mutation({
+  args: { endpoint: v.string() },
+  handler: async (ctx, { endpoint }) => {
+    const me = await requireProfile(ctx);
+    const existing = await ctx.db
+      .query("webPushSubscriptions")
+      .withIndex("by_endpoint", (q) => q.eq("endpoint", endpoint))
+      .unique();
+    if (existing && existing.userId === me._id) {
+      await ctx.db.delete(existing._id);
+    }
+  },
+});
+
+export const deleteWebPushSubscription = internalMutation({
+  args: { id: v.id("webPushSubscriptions") },
+  handler: async (ctx, { id }) => {
+    const existing = await ctx.db.get(id);
+    if (existing) await ctx.db.delete(id);
+  },
+});
+
+export const webPushSubscriptionsFor = internalQuery({
+  args: { userIds: v.array(v.id("profiles")) },
+  handler: async (ctx, { userIds }) => {
+    const subscriptions: Array<{
+      id: Id<"webPushSubscriptions">;
+      endpoint: string;
+      p256dh: string;
+      auth: string;
+    }> = [];
+    for (const userId of new Set(userIds)) {
+      const rows = await ctx.db
+        .query("webPushSubscriptions")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .collect();
+      for (const r of rows) {
+        subscriptions.push({ id: r._id, endpoint: r.endpoint, p256dh: r.p256dh, auth: r.auth });
+      }
+    }
+    return subscriptions;
+  },
+});
+
 /** Data the app reads when a notification is tapped, to open the right screen. */
 const pushData = v.union(
   v.object({ type: v.literal("friendRequest") }),
@@ -68,14 +146,43 @@ export const send = internalAction({
   },
   handler: async (ctx, { userIds, title, body, data }) => {
     if (userIds.length === 0) return;
-    const tokens = await ctx.runQuery(internal.notify.tokensFor, { userIds });
-    if (tokens.length === 0) return;
-    const res = await fetch(EXPO_PUSH_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify(tokens.map((to) => ({ to, title, body, data, sound: "default" }))),
-    });
-    if (!res.ok) console.error("Expo push failed", res.status, await res.text());
+    const [tokens, subscriptions] = await Promise.all([
+      ctx.runQuery(internal.notify.tokensFor, { userIds }),
+      ctx.runQuery(internal.notify.webPushSubscriptionsFor, { userIds }),
+    ]);
+
+    const channels: Promise<unknown>[] = [];
+
+    if (tokens.length > 0) {
+      channels.push(
+        (async () => {
+          const res = await fetch(EXPO_PUSH_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify(tokens.map((to) => ({ to, title, body, data, sound: "default" }))),
+          });
+          if (!res.ok) console.error("Expo push failed", res.status, await res.text());
+        })(),
+      );
+    }
+
+    if (subscriptions.length > 0) {
+      channels.push(
+        ctx.runAction(internal.webPush.sendToSubscriptions, {
+          subscriptions,
+          title,
+          body,
+          data,
+        }),
+      );
+    }
+
+    const results = await Promise.allSettled(channels);
+    for (const result of results) {
+      if (result.status === "rejected") {
+        console.error("Push delivery channel failed", result.reason);
+      }
+    }
   },
 });
 

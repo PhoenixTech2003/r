@@ -4,7 +4,7 @@
 
 - `convex/agora.ts` (Node action) signs a 2-hour publisher token for the room's channel. It checks the caller is an active member first.
 - Each profile gets a stable Agora uid from `agoraUid()` in `packages/shared`, so the app can match video streams to people.
-- `apps/mobile/src/hooks/useAgoraCall.ts` joins the channel, tracks remote users, who's talking (volume indication) and camera-off state, and renews the token before it expires. Controls: mute, camera on or off, flip camera, leave.
+- `apps/mobile/src/hooks/useAgoraCall.ts` (via `react-native-agora`) and `apps/web/src/hooks/useAgoraCall.ts` (via `agora-rtc-sdk-ng`) join the channel, track remote users, who's talking (volume indication) and camera-off state, and renew the token before it expires. Controls: mute, camera on or off, flip camera, leave. The web hook also handles browser autoplay audio unlock and iOS Safari background track recovery on `visibilitychange`.
 - If camera or microphone access is refused, the lobby and live room show the reason with Try again (and Open settings when Android won't ask again). Until the call connects, the mic and camera buttons show as off and retry the call when tapped.
 - Camera and microphone permission text is in `app.json`. The `expo-image-picker` plugin must keep a `microphonePermission` string: setting it to `false` strips `RECORD_AUDIO` from the Android manifest. iOS keeps audio running in the background (`UIBackgroundModes: audio`).
 

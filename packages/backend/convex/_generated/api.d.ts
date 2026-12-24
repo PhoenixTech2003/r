@@ -21,6 +21,7 @@ import type * as notify from "../notify.js";
 import type * as presence from "../presence.js";
 import type * as profiles from "../profiles.js";
 import type * as rooms from "../rooms.js";
+import type * as webPush from "../webPush.js";
 
 import type {
   ApiFromModules,
@@ -42,6 +43,7 @@ declare const fullApi: ApiFromModules<{
   presence: typeof presence;
   profiles: typeof profiles;
   rooms: typeof rooms;
+  webPush: typeof webPush;
 }>;
 
 /**
