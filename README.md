@@ -1,6 +1,6 @@
 # R
-
-A relationship-building app: up to four people join a live video room and talk through AI-generated questions, one card at a time. The product spec is in `spec.html`, and the screen designs are on the design canvas linked from `docs/design.md`.
+ 
+A relationship-building app : up to four people join a live video room and talk through AI-generated questions, one card at a time. The product spec is in `spec.html`, and the screen designs are on the design canvas linked from `docs/design.md`.
 
 ## Layout
 
