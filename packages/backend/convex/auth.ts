@@ -11,9 +11,23 @@ export const authComponent = createClient<DataModel>(components.betterAuth);
 
 const APP_SCHEME = "r://";
 
+function buildTrustedOrigins(): string[] {
+  const origins = [APP_SCHEME, "https://appleid.apple.com", "http://localhost:3000"];
+  const siteUrl = process.env.SITE_URL?.trim();
+  if (siteUrl) origins.push(siteUrl);
+  const extra = process.env.TRUSTED_ORIGINS;
+  if (extra) {
+    for (const entry of extra.split(",")) {
+      const trimmed = entry.trim();
+      if (trimmed) origins.push(trimmed);
+    }
+  }
+  return Array.from(new Set(origins));
+}
+
 export const createAuth = (ctx: GenericCtx<DataModel>) =>
   betterAuth({
-    trustedOrigins: [APP_SCHEME, "https://appleid.apple.com"],
+    trustedOrigins: buildTrustedOrigins(),
     database: authComponent.adapter(ctx),
     emailAndPassword: {
       enabled: true,

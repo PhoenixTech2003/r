@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#FBEDEC" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1E0D16" media="(prefers-color-scheme: dark)" />
+    <title>You're offline — R</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <style>
+      :root {
+        --bg: #fbedec;
+        --surface: #fff7f6;
+        --border: rgba(74, 16, 36, 0.12);
+        --text: #4a1024;
+        --muted: rgba(74, 16, 36, 0.72);
+        --btn-bg: #4a1024;
+        --btn-text: #fbedec;
+        --btn-hover: #5e152e;
+        --card-back: #df435d;
+        --card-front: #f2c46d;
+        --card-ink: #4a1024;
+        --sparkle: rgba(223, 67, 93, 0.45);
+        --shadow: 0 20px 50px rgba(74, 16, 36, 0.1);
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #1e0d16;
+          --surface: #2a1320;
+          --border: rgba(246, 221, 226, 0.14);
+          --text: #f6dde2;
+          --muted: rgba(246, 221, 226, 0.72);
+          --btn-bg: #f6dde2;
+          --btn-text: #1e0d16;
+          --btn-hover: #ffffff;
+          --card-back: #df435d;
+          --card-front: #f2c46d;
+          --card-ink: #4a1024;
+          --sparkle: rgba(246, 221, 226, 0.6);
+          --shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: calc(24px + env(safe-area-inset-top))
+          calc(24px + env(safe-area-inset-right))
+          calc(24px + env(safe-area-inset-bottom))
+          calc(24px + env(safe-area-inset-left));
+        background-color: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+          Roboto, Helvetica, Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+
+      .card {
+        width: 100%;
+        max-width: 400px;
+        padding: 40px 28px 32px;
+        border-radius: 28px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow);
+        text-align: center;
+      }
+
+      .mark {
+        width: 88px;
+        height: 88px;
+        margin: 0 auto 20px;
+        display: block;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 12px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        background: var(--border);
+        color: var(--text);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--card-back);
+      }
+
+      h1 {
+        margin: 0 0 10px;
+        font-family: Georgia, "New York", "Times New Roman", serif;
+        font-size: 28px;
+        font-weight: 600;
+        line-height: 1.18;
+        letter-spacing: -0.02em;
+      }
+
+      p {
+        margin: 0 0 28px;
+        font-size: 15px;
+        line-height: 1.55;
+        color: var(--muted);
+      }
+
+      button {
+        appearance: none;
+        width: 100%;
+        min-height: 48px;
+        padding: 13px 20px;
+        border: 0;
+        border-radius: 14px;
+        background: var(--btn-bg);
+        color: var(--btn-text);
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        cursor: pointer;
+        transition: transform 0.12s ease, background-color 0.15s ease,
+          opacity 0.15s ease;
+      }
+
+      button:hover {
+        background: var(--btn-hover);
+      }
+
+      button:active {
+        transform: scale(0.985);
+      }
+
+      button:focus-visible {
+        outline: 2px solid var(--card-back);
+        outline-offset: 3px;
+      }
+
+      .status {
+        margin-top: 14px;
+        min-height: 18px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card" role="main">
+      <svg
+        class="mark"
+        viewBox="0 0 120 120"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+      >
+        <path
+          d="M94 20L96.8 27.2L104 30L96.8 32.8L94 40L91.2 32.8L84 30L91.2 27.2L94 20Z"
+          fill="var(--sparkle)"
+        />
+        <path
+          d="M23 86L25 91L30 93L25 95L23 100L21 95L16 93L21 91L23 86Z"
+          fill="var(--sparkle)"
+        />
+        <rect
+          x="45"
+          y="26"
+          width="48"
+          height="66"
+          rx="11"
+          transform="rotate(13 45 26)"
+          fill="var(--card-back)"
+        />
+        <rect
+          x="26"
+          y="33"
+          width="50"
+          height="68"
+          rx="11"
+          transform="rotate(-8 26 33)"
+          fill="var(--card-front)"
+        />
+        <text
+          x="52"
+          y="78"
+          text-anchor="middle"
+          font-family="Georgia, 'Times New Roman', serif"
+          font-size="44"
+          font-weight="700"
+          fill="var(--card-ink)"
+          transform="rotate(-8 52 68)"
+        >
+          ?
+        </text>
+      </svg>
+
+      <div class="eyebrow">
+        <span class="dot" aria-hidden="true"></span>
+        Offline
+      </div>
+      <h1>You're offline</h1>
+      <p>
+        R needs an internet connection to open live rooms and sync with friends.
+        Check your connection and try again.
+      </p>
+      <button id="retry-btn" type="button">Try again</button>
+      <div id="status" class="status" aria-live="polite"></div>
+    </main>
+
+    <script>
+      (function () {
+        var btn = document.getElementById("retry-btn");
+        var statusEl = document.getElementById("status");
+
+        function retry() {
+          statusEl.textContent = "Checking connection…";
+          window.location.reload();
+        }
+
+        btn.addEventListener("click", retry);
+
+        window.addEventListener("online", function () {
+          statusEl.textContent = "Back online — reconnecting…";
+          window.location.reload();
+        });
+      })();
+    </script>
+  </body>
+</html>

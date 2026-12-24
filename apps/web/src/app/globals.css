@@ -1,0 +1,146 @@
+@import "tailwindcss";
+
+:root {
+  --r-bg: #FBEDEC;
+  --r-surface: #F4D3D6;
+  --r-card: #FFFFFF;
+  --r-text: #4A1024;
+  --r-text-soft: #7A4A5A;
+  --r-rule: #E9C3C8;
+  --r-primary: #4A1024;
+  --r-on-primary: #FBEDEC;
+  --r-accent: #D6455F;
+  --r-highlight: #F2C46D;
+  --r-presence: #B7A3DD;
+  --r-feature: #4A1024;
+  --r-on-feature: #FBEDEC;
+  --r-track-off: #D9B3B9;
+}
+
+:root[data-theme="dark"] {
+  --r-bg: #1E0D16;
+  --r-surface: #331A27;
+  --r-card: #2A1520;
+  --r-text: #F6DDE2;
+  --r-text-soft: #C9A9B4;
+  --r-rule: #4A2A38;
+  --r-primary: #F6DDE2;
+  --r-on-primary: #1E0D16;
+  --r-accent: #D6455F;
+  --r-highlight: #F2C46D;
+  --r-presence: #B7A3DD;
+  --r-feature: #7A1734;
+  --r-on-feature: #F6DDE2;
+  --r-track-off: #5A3A48;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --r-bg: #1E0D16;
+    --r-surface: #331A27;
+    --r-card: #2A1520;
+    --r-text: #F6DDE2;
+    --r-text-soft: #C9A9B4;
+    --r-rule: #4A2A38;
+    --r-primary: #F6DDE2;
+    --r-on-primary: #1E0D16;
+    --r-accent: #D6455F;
+    --r-highlight: #F2C46D;
+    --r-presence: #B7A3DD;
+    --r-feature: #7A1734;
+    --r-on-feature: #F6DDE2;
+    --r-track-off: #5A3A48;
+  }
+}
+
+html,
+body {
+  background-color: var(--r-bg);
+  color: var(--r-text);
+  font-family: var(--font-figtree), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  min-height: 100dvh;
+}
+
+.font-display {
+  font-family: var(--font-gloock), Georgia, serif;
+  font-weight: 400;
+}
+
+.font-body {
+  font-family: var(--font-figtree), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hide scrollbars cleanly for horizontal rails while preserving scrolling */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes r-pulse {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.r-skeleton {
+  animation: r-pulse 1.3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .r-skeleton {
+    animation: none;
+    opacity: 0.65;
+  }
+}
+
+@keyframes r-zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.r-zoom-in {
+  animation: r-zoom-in 160ms ease-out forwards;
+}
+
+@keyframes r-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.r-slide-up {
+  animation: r-slide-up 200ms ease-out forwards;
+}
