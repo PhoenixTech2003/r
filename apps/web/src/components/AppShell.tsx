@@ -101,13 +101,17 @@ function AuthGate({ children }: { children: ReactNode }) {
         (isAuthenticated && !profile && isProfileSetup) ||
         (isAuthenticated && Boolean(profile) && !isAuthRoute && !isProfileSetup && !isRoot)));
 
+  const showNavigation = allowed && profile && !pathname.startsWith("/room/");
+
   // Always preserve the exact same tree shape around `children` so auth forms
   // never unmount/remount when the initial session check finishes.
   return (
     <>
       {ready && profile ? <SignedInServices profileId={profile._id} /> : null}
-      {allowed && profile && !pathname.startsWith("/room/") ? <Navigation /> : null}
-      {allowed ? children : <Loading />}
+      <div className={showNavigation ? "lg:mx-auto lg:grid lg:max-w-[1520px] lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start lg:pl-6 xl:pl-8" : undefined}>
+        {showNavigation ? <Navigation /> : null}
+        {allowed ? children : <Loading />}
+      </div>
     </>
   );
 }

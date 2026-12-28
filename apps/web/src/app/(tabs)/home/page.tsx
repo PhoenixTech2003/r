@@ -93,9 +93,9 @@ export default function HomePage() {
           </Link>
         ) : null}
 
-        <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)] lg:items-start lg:gap-9">
+        <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)] lg:items-start lg:gap-6 xl:gap-9">
           <div
-            className="relative flex flex-col gap-3 rounded-[28px] p-5 pt-[18px] lg:min-h-64 lg:justify-center lg:gap-6 lg:p-9 lg:pr-[42%]"
+            className="relative flex flex-col gap-3 rounded-[28px] p-5 pt-[18px] lg:min-h-64 lg:justify-center lg:gap-6 lg:py-9 lg:pr-[42%] lg:pl-6 xl:pl-9"
             style={{ backgroundColor: c.feature }}
           >
             <div className="flex items-end gap-2">

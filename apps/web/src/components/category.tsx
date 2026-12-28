@@ -115,7 +115,7 @@ export function CategoryTile({
       role="checkbox"
       aria-checked={selected}
       onClick={onPress}
-      className="relative flex h-[172px] w-full cursor-pointer lg:h-auto lg:min-h-48 lg:gap-3 lg:px-2 xl:p-4 flex-col justify-between overflow-hidden rounded-[22px] p-2.5 pb-3 text-left transition-transform active:scale-[0.98]"
+      className="relative flex h-[172px] w-full cursor-pointer lg:h-auto lg:min-h-48 lg:gap-3 lg:px-2 xl:py-4 2xl:px-4 flex-col justify-between overflow-hidden rounded-[22px] p-2.5 pb-3 text-left transition-transform active:scale-[0.98]"
       style={{
         backgroundColor: c.color,
         border: `3px solid ${selected ? ringColor : "transparent"}`,

@@ -22,7 +22,7 @@ export function CategoryPicker({
 }) {
   const router = useRouter();
   return (
-    <Screen wide className="lg:grid lg:grid-cols-[1fr_24rem_1fr] lg:items-center">
+    <Screen wide className="lg:grid lg:grid-cols-[1fr_min(35%,24rem)_1fr] lg:items-center">
       <TopBar title="New game" onBack={() => router.back()} />
       <Segmented
         value={mode}

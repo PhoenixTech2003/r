@@ -64,7 +64,7 @@ export function Screen({
       style={{ backgroundColor: c.bg, color: c.text }}
     >
       <div
-        className={`mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-5 px-5 pt-3 lg:min-h-0 lg:px-10 lg:py-10 ${wide ? "lg:max-w-7xl" : "lg:max-w-2xl"} ${
+        className={`mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-5 px-5 pt-3 lg:min-h-0 lg:px-6 lg:py-10 xl:px-10 ${wide ? "lg:max-w-7xl" : "lg:max-w-2xl"} ${
           withTabBar ? "pb-28" : "pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]"
         } ${className}`}
       >

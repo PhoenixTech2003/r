@@ -61,7 +61,7 @@ function CustomMixContent() {
       busy={busy}
       onNext={() => void next()}
     >
-      <div className="flex flex-1 flex-col gap-4 pb-2 lg:grid lg:grid-cols-[minmax(0,1fr)_16rem] lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-x-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="flex flex-1 flex-col gap-4 pb-2 lg:grid lg:grid-cols-[minmax(0,1fr)_26%] lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-x-4 xl:gap-x-6">
         {saved === undefined ? (
           <div className="flex gap-2" aria-label="Loading saved mixes" role="status">
             <Skeleton width={110} height={44} radius={22} />
@@ -125,7 +125,7 @@ function CustomMixContent() {
 
         <Field label="Name this mix" value={name} onChangeText={setName} placeholder="Date night" />
 
-        <div className="grid grid-cols-2 gap-2.5 lg:col-start-1 lg:row-span-4 lg:row-start-1 lg:grid-cols-4 lg:gap-4">
+        <div className="grid grid-cols-2 gap-2.5 lg:col-start-1 lg:row-span-4 lg:row-start-1 lg:grid-cols-4 lg:gap-2 xl:gap-4">
           {CATEGORY_IDS.map((id) => (
             <CategoryTile
               key={id}

@@ -13,6 +13,12 @@ test("Home switches navigation and preserves the invite through desktop game set
   await expect(nav).toHaveCSS("position", "sticky");
   await expect(history).toBeVisible();
   await expect(invite).toBeVisible();
+  const sidebar = await nav.boundingBox();
+  const main = await page.getByRole("main").boundingBox();
+  expect(sidebar!.x).toBeGreaterThan(0);
+  expect(sidebar!.y).toBeGreaterThan(0);
+  expect(sidebar!.x + sidebar!.width).toBeLessThanOrEqual(main!.x);
+  expect(sidebar!.height).toBeGreaterThan(sidebar!.width);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(nav).toHaveCSS("position", "fixed");
