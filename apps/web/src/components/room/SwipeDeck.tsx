@@ -309,7 +309,7 @@ export function SwipeDeck({
         onPointerMove={onPointerMove}
         onPointerUp={(e) => finishDrag(e, false)}
         onPointerCancel={(e) => finishDrag(e, true)}
-        className={`flex flex-1 will-change-transform ${isHost ? "cursor-grab active:cursor-grabbing" : ""}`}
+        className={`flex flex-1 select-none pwa-no-callout will-change-transform ${isHost ? "cursor-grab active:cursor-grabbing" : ""}`}
         style={{ touchAction: "pan-y" }}
       >
         <QuestionCard
