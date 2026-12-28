@@ -3,7 +3,9 @@
 import { useQuery } from "convex/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect } from "react";
 import { api } from "@/lib/api";
+import { setAppBadge } from "@/lib/pwa";
 import { Icon, type IconName } from "./Icon";
 import { Avatar } from "./ui";
 
@@ -24,10 +26,15 @@ export function Navigation() {
   const alertCount = (invites?.length ?? 0) + (requests?.length ?? 0);
   const showTabs = pathname === "/you" || TABS.some(({ href }) => href !== "/history" && href === pathname);
 
+  useEffect(() => {
+    if (invites === undefined || requests === undefined) return;
+    setAppBadge(alertCount);
+  }, [invites, requests, alertCount]);
+
   return (
     <nav
       aria-label="Primary navigation"
-      className={`primary-nav ${showTabs ? "" : "max-lg:hidden"}`}
+      className={`primary-nav select-none [-webkit-touch-callout:none] ${showTabs ? "" : "max-lg:hidden"}`}
     >
       <Link href="/home" aria-label="R" className="font-display hidden shrink-0 self-center rounded-xl px-2 py-2 text-5xl lg:block">
         R

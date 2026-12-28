@@ -1,6 +1,13 @@
 /* eslint-disable no-restricted-globals */
 
-const CACHE_NAME = "r-pwa-v1";
+const PRECACHE_NAME = "r-precache-v2";
+const STATIC_CACHE_NAME = "r-static-v2";
+const ASSET_CACHE_NAME = "r-assets-v2";
+
+const ALLOWED_CACHES = [PRECACHE_NAME, STATIC_CACHE_NAME, ASSET_CACHE_NAME];
+const STATIC_CACHE_MAX_ENTRIES = 120;
+const ASSET_CACHE_MAX_ENTRIES = 60;
+const NAVIGATE_TIMEOUT_MS = 8000;
 
 const PRECACHE_URLS = [
   "/offline.html",
@@ -8,6 +15,9 @@ const PRECACHE_URLS = [
   "/favicon.png",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
+  "/icons/icon-maskable-192.png",
+  "/icons/icon-maskable-512.png",
+  "/icons/apple-touch-icon.png",
   "/icons/badge-96.png",
 ];
 
@@ -21,7 +31,7 @@ const BYPASS_HOST_SUFFIXES = [
 
 const STATIC_EXT_RE = /\.(?:png|jpe?g|webp|avif|gif|svg|ico|woff2?|ttf|otf)$/i;
 
-function shouldBypassRequest(url) {
+function shouldBypassRequest(request, url) {
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     return true;
   }
@@ -37,19 +47,27 @@ function shouldBypassRequest(url) {
     return true;
   }
 
+  if (request.headers.get("RSC") === "1" || url.searchParams.has("_rsc")) {
+    return true;
+  }
+
   return false;
 }
 
-function isStaticAssetRequest(request, url) {
+function isNextStaticRequest(url) {
+  return url.origin === self.location.origin && url.pathname.startsWith("/_next/static/");
+}
+
+function isAssetRequest(request, url) {
   if (url.origin !== self.location.origin) {
     return false;
   }
 
   const { pathname } = url;
   if (
-    pathname.startsWith("/_next/static/") ||
     pathname.startsWith("/icons/") ||
-    pathname.startsWith("/splash/")
+    pathname.startsWith("/splash/") ||
+    pathname.startsWith("/screenshots/")
   ) {
     return true;
   }
@@ -61,9 +79,57 @@ function isStaticAssetRequest(request, url) {
   return STATIC_EXT_RE.test(pathname);
 }
 
+async function trimCache(cacheName, maxEntries) {
+  try {
+    const cache = await caches.open(cacheName);
+    const keys = await cache.keys();
+    if (keys.length <= maxEntries) {
+      return;
+    }
+    const excess = keys.length - maxEntries;
+    await Promise.all(keys.slice(0, excess).map((key) => cache.delete(key)));
+  } catch {
+    // Ignore cache trimming errors.
+  }
+}
+
+async function fetchWithTimeout(request, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    let timedRequest;
+    try {
+      timedRequest = new Request(request, { signal: controller.signal });
+    } catch {
+      timedRequest = new Request(request.url, {
+        credentials: "same-origin",
+        redirect: "manual",
+        signal: controller.signal,
+      });
+    }
+    return await fetch(timedRequest);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function arrayBufferToBase64Url(buffer) {
+  if (!buffer) return "";
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
+    caches.open(PRECACHE_NAME).then(async (cache) => {
+      await cache.add("/offline.html");
+      const rest = PRECACHE_URLS.filter((url) => url !== "/offline.html");
+      await Promise.allSettled(rest.map((url) => cache.add(url)));
+    })
   );
 });
 
@@ -80,7 +146,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter((key) => !ALLOWED_CACHES.includes(key))
             .map((key) => caches.delete(key))
         )
       )
@@ -101,33 +167,64 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (shouldBypassRequest(url)) {
+  if (shouldBypassRequest(request, url)) {
     return;
   }
 
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(async () => {
-        const cached = await caches.match(request);
-        if (cached) {
-          return cached;
-        }
-        const offline = await caches.match("/offline.html");
+      fetchWithTimeout(request, NAVIGATE_TIMEOUT_MS).catch(async () => {
+        const precache = await caches.open(PRECACHE_NAME);
+        const offline =
+          (await precache.match("/offline.html")) ||
+          (await caches.match("/offline.html"));
         return offline || Response.error();
       })
     );
     return;
   }
 
-  if (isStaticAssetRequest(request, url)) {
+  if (isNextStaticRequest(url)) {
     event.respondWith(
-      caches.open(CACHE_NAME).then(async (cache) => {
+      caches.open(STATIC_CACHE_NAME).then(async (cache) => {
         const cached = await cache.match(request);
+        if (cached) {
+          return cached;
+        }
+
+        try {
+          const response = await fetch(request);
+          if (response && response.ok && response.type === "basic") {
+            event.waitUntil(
+              cache
+                .put(request, response.clone())
+                .then(() => trimCache(STATIC_CACHE_NAME, STATIC_CACHE_MAX_ENTRIES))
+                .catch(() => {})
+            );
+          }
+          return response;
+        } catch {
+          return Response.error();
+        }
+      })
+    );
+    return;
+  }
+
+  if (isAssetRequest(request, url)) {
+    event.respondWith(
+      caches.open(ASSET_CACHE_NAME).then(async (cache) => {
+        const cached = (await cache.match(request)) || (await caches.match(request));
 
         const networkPromise = fetch(request)
           .then((response) => {
             if (response && response.ok && response.type === "basic") {
-              cache.put(request, response.clone()).catch(() => {});
+              event.waitUntil(
+                cache
+                  .put(request, response.clone())
+                  .then(() => trimCache(ASSET_CACHE_NAME, ASSET_CACHE_MAX_ENTRIES))
+                  .catch(() => {})
+              );
             }
             return response;
           })
@@ -205,7 +302,64 @@ self.addEventListener("push", (event) => {
     options.renotify = true;
   }
 
-  event.waitUntil(self.registration.showNotification(title, options));
+  const updateBadge = async () => {
+    try {
+      if (self.navigator && typeof self.navigator.setAppBadge === "function") {
+        await self.navigator.setAppBadge();
+      }
+    } catch {
+      // Ignore badging errors on unsupported platforms.
+    }
+  };
+
+  event.waitUntil(
+    Promise.all([self.registration.showNotification(title, options), updateBadge()])
+  );
+});
+
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        let subscription = event.newSubscription || null;
+        if (!subscription) {
+          const oldOptions = event.oldSubscription && event.oldSubscription.options;
+          const subscribeOptions =
+            oldOptions && oldOptions.applicationServerKey
+              ? {
+                  userVisibleOnly: oldOptions.userVisibleOnly !== false,
+                  applicationServerKey: oldOptions.applicationServerKey,
+                }
+              : { userVisibleOnly: true };
+          subscription = await self.registration.pushManager.subscribe(subscribeOptions);
+        }
+
+        if (!subscription) return;
+        const p256dh = arrayBufferToBase64Url(subscription.getKey("p256dh"));
+        const auth = arrayBufferToBase64Url(subscription.getKey("auth"));
+        if (!subscription.endpoint || !p256dh || !auth) return;
+
+        const serialized = {
+          endpoint: subscription.endpoint,
+          p256dh,
+          auth,
+        };
+
+        const clientList = await self.clients.matchAll({
+          type: "window",
+          includeUncontrolled: true,
+        });
+        for (const client of clientList) {
+          client.postMessage({
+            type: "PUSH_SUBSCRIPTION_CHANGED",
+            subscription: serialized,
+          });
+        }
+      } catch {
+        // Silent best-effort re-subscription; client will also re-sync on next open.
+      }
+    })()
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {
