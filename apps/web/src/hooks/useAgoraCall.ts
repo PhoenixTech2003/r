@@ -8,6 +8,7 @@ import type {
   IRemoteAudioTrack,
   IRemoteVideoTrack,
 } from "agora-rtc-sdk-ng";
+import { createSpeakerTracker, SPEAKER_INTERVAL_MS } from "@r/shared";
 import { useAction } from "convex/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type Id } from "@/lib/api";
@@ -42,6 +43,9 @@ export type CallState = {
   toggleCam: () => void;
   flipCamera: () => void;
 };
+
+// Agora audio tracks return a normalized level between 0 and 1.
+const SPEECH_LEVEL = 0.6;
 
 function friendlyMediaError(err: unknown): { message: string; blocked: boolean } {
   const name = err && typeof err === "object" && "name" in err ? String(err.name) : "";
@@ -127,6 +131,8 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
+    const speakers = createSpeakerTracker(setSpeaking);
+    let speakerInterval: number | undefined;
     let localClient: IAgoraRTCClient | null = null;
     let agoraModule: typeof import("agora-rtc-sdk-ng").default | null = null;
 
@@ -237,6 +243,7 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
 
         client.on("user-left", (user: IAgoraRTCRemoteUser) => {
           const numUid = Number(user.uid);
+          speakers.stop(numUid);
           setRemoteUids((u) => u.filter((x) => x !== numUid));
           setRemoteTracks((prev) => {
             const next = new Map(prev);
@@ -300,13 +307,17 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
               return next;
             });
           } else if (mediaType === "audio") {
+            speakers.stop(numUid);
             setAudioOff((s) => new Set(s).add(numUid));
           }
         });
 
         client.on("user-info-updated", (remoteUid, msg) => {
           const numUid = Number(remoteUid);
-          if (msg === "mute-audio") setAudioOff((s) => new Set(s).add(numUid));
+          if (msg === "mute-audio") {
+            speakers.stop(numUid);
+            setAudioOff((s) => new Set(s).add(numUid));
+          }
           if (msg === "unmute-audio") {
             setAudioOff((s) => {
               const next = new Set(s);
@@ -322,17 +333,6 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
               return next;
             });
           }
-        });
-
-        client.enableAudioVolumeIndicator();
-        client.on("volume-indicator", (volumes) => {
-          const active = new Set<number>();
-          for (const v of volumes) {
-            if (v.level > 12) {
-              active.add(Number(v.uid) === uid ? 0 : Number(v.uid));
-            }
-          }
-          setSpeaking(active);
         });
 
         client.on("connection-state-change", (curState) => {
@@ -383,9 +383,22 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
         }
 
         await client.publish([micTrack, camTrack]);
-        if (!cancelled) {
-          setStatus("connected");
-        }
+        if (cancelled) return;
+        setStatus("connected");
+
+        // The client's volume-indicator only fires every two seconds. Read the
+        // current tracks so joins and replacement microphones work immediately.
+        speakerInterval = window.setInterval(() => {
+          if (client.connectionState !== "CONNECTED") return;
+          if (micOnRef.current && (micTrackRef.current?.getVolumeLevel() ?? 0) > SPEECH_LEVEL) {
+            speakers.hear(0);
+          }
+          for (const user of client.remoteUsers) {
+            if (user.hasAudio && (user.audioTrack?.getVolumeLevel() ?? 0) > SPEECH_LEVEL) {
+              speakers.hear(Number(user.uid));
+            }
+          }
+        }, SPEAKER_INTERVAL_MS);
       } catch (e) {
         if (cancelled) return;
         cleanupTracks();
@@ -403,6 +416,8 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
 
     return () => {
       cancelled = true;
+      window.clearInterval(speakerInterval);
+      speakers.clear();
       document.removeEventListener("visibilitychange", handleVisibilityRecovery);
       cleanupTracks();
       if (localClient) {
@@ -414,7 +429,6 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
       setRemoteTracks(new Map());
       setAudioOff(new Set());
       setVideoOff(new Set());
-      setSpeaking(new Set());
       setStatus("idle");
     };
   }, [enabled, roomId, getToken, attempt]);

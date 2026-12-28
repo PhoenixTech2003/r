@@ -1,3 +1,4 @@
+import { createSpeakerTracker, SPEAKER_INTERVAL_MS } from "@r/shared";
 import { useAction } from "convex/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PermissionsAndroid, Platform } from "react-native";
@@ -61,12 +62,16 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
+    const speakers = createSpeakerTracker(setSpeaking);
     let engine: IRtcEngine | null = null;
 
     const handler: IRtcEngineEventHandler = {
       onJoinChannelSuccess: () => setStatus("connected"),
       onUserJoined: (_c, uid) => setRemoteUids((u) => (u.includes(uid) ? u : [...u, uid])),
-      onUserOffline: (_c, uid) => setRemoteUids((u) => u.filter((x) => x !== uid)),
+      onUserOffline: (_c, uid) => {
+        speakers.stop(uid);
+        setRemoteUids((u) => u.filter((x) => x !== uid));
+      },
       onUserMuteVideo: (_c, uid, muted) =>
         setVideoOff((s) => {
           const next = new Set(s);
@@ -74,15 +79,20 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
           else next.delete(uid);
           return next;
         }),
-      onUserMuteAudio: (_c, uid, muted) =>
+      onUserMuteAudio: (_c, uid, muted) => {
+        if (muted) speakers.stop(uid);
         setAudioOff((s) => {
           const next = new Set(s);
           if (muted) next.add(uid);
           else next.delete(uid);
           return next;
-        }),
-      onAudioVolumeIndication: (_c, speakers) =>
-        setSpeaking(new Set(speakers.filter((s) => (s.volume ?? 0) > 30).map((s) => s.uid ?? 0))),
+        });
+      },
+      onAudioVolumeIndication: (_c, levels) => {
+        for (const { uid, volume } of levels) {
+          if ((volume ?? 0) > 30) speakers.hear(uid ?? 0);
+        }
+      },
       onTokenPrivilegeWillExpire: () => {
         getToken({ roomId })
           .then(({ token }) => engine?.renewToken(token))
@@ -106,7 +116,7 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
         engine.initialize({ appId, channelProfile: ChannelProfileType.ChannelProfileLiveBroadcasting });
         engine.registerEventHandler(handler);
         engine.enableVideo();
-        engine.enableAudioVolumeIndication(400, 3, true);
+        engine.enableAudioVolumeIndication(SPEAKER_INTERVAL_MS, 3, true);
         engine.setDefaultAudioRouteToSpeakerphone(true);
         engine.startPreview();
         setMicOn(true);
@@ -134,6 +144,7 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
         engine.leaveChannel();
         engine.release();
       }
+      speakers.clear();
       engineRef.current = null;
       setRemoteUids([]);
       setAudioOff(new Set());
