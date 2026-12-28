@@ -5,8 +5,6 @@ import { relativeDay } from "@/lib/dates";
 import { Scene } from "./category";
 import { Avatar, Text } from "./ui";
 
-export const GAME_CARD_WIDTH = 236;
-
 type Game = {
   title: string;
   categories: CategoryId[];
@@ -28,11 +26,11 @@ export function GameCard({ game, onPress }: { game: Game; onPress: () => void })
       type="button"
       onClick={onPress}
       aria-label={`${game.title}${names.length ? ` with ${names.join(" and ")}` : ""}, ${game.questionsPlayed} of ${game.questionLimit} questions, ${relativeDay(game.endedAt)}`}
-      className="shrink-0 cursor-pointer snap-start overflow-hidden rounded-3xl text-left transition-transform active:scale-[0.98]"
-      style={{ width: GAME_CARD_WIDTH, backgroundColor: color }}
+      className="min-w-0 shrink-0 cursor-pointer snap-start overflow-hidden rounded-3xl text-left transition-transform active:scale-[0.98]"
+      style={{ backgroundColor: color }}
     >
-      <div className="relative h-24 px-2 pt-2">
-        <Scene id={first} height={88} />
+      <div className="relative h-24 px-2 pt-2 lg:h-32">
+        <Scene id={first} height="100%" />
         <span
           className="absolute top-2.5 left-3 rounded-[10px] px-2 py-0.5 text-[12px] font-semibold"
           style={{ backgroundColor: "rgba(255,255,255,0.55)", color: ink }}

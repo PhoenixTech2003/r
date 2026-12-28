@@ -77,10 +77,10 @@ function InviteFriendsContent() {
   };
 
   return (
-    <Screen>
+    <Screen wide>
       <TopBar title="Invite friends" onBack={() => router.back()} />
       <div className="flex items-baseline justify-between gap-3">
-        <Text variant="title" as="h1">
+        <Text variant="title" as="h2">
           Who’s playing?
         </Text>
         <Text variant="bodyStrong" className="tabular-nums">
@@ -91,7 +91,7 @@ function InviteFriendsContent() {
         Rooms hold up to {MAX_ROOM_MEMBERS} people, including you. Invites stay open until the game ends.
       </Text>
 
-      <div className="flex flex-1 flex-col">
+      <div className="flex flex-1 flex-col lg:grid lg:grid-cols-2 lg:gap-x-10">
         {friends === undefined ? <SkeletonRows count={4} /> : null}
         {friends !== undefined && choices.length === 0 ? (
           <EmptyState
@@ -154,9 +154,9 @@ function InviteFriendsContent() {
         })}
       </div>
 
-      <div className="sticky bottom-0 pt-2 pb-2" style={{ backgroundColor: c.bg }}>
+      <div className="sticky bottom-0 py-2 lg:flex lg:justify-end" style={{ backgroundColor: c.bg }}>
         <Button
-          className="w-full"
+          className="w-full lg:min-w-72 lg:w-auto"
           title={
             roomId
               ? `Send ${picked.length === 1 ? "invite" : "invites"}`

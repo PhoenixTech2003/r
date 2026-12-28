@@ -4,7 +4,8 @@ import { useMutation } from "convex/react";
 import { useEffect, useState, type FormEvent } from "react";
 import { AvatarPicker } from "@/components/AvatarPicker";
 import { DateField } from "@/components/DateField";
-import { Button, Field, Screen, Text } from "@/components/ui";
+import { AuthScreen } from "@/components/AuthScreen";
+import { Button, Field, Text } from "@/components/ui";
 import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { errorMessage } from "@/lib/errors";
@@ -50,7 +51,7 @@ export default function ProfileSetupPage() {
   };
 
   return (
-    <Screen>
+    <AuthScreen>
       <Text variant="title" as="h1" className="mt-3">
         Set up your profile
       </Text>
@@ -82,6 +83,6 @@ export default function ProfileSetupPage() {
           <Button title="Sign out" kind="ghost" onPress={() => void authClient.signOut()} />
         </div>
       </form>
-    </Screen>
+    </AuthScreen>
   );
 }

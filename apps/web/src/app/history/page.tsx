@@ -30,8 +30,8 @@ function Stat({ value, label, color }: { value: number; label: string; color: st
 function Summary({ stats: { games, questions, people } }: { stats: Stats }) {
   const c = useColors();
   return (
-    <div className="flex flex-col gap-3.5 rounded-[28px] p-5" style={{ backgroundColor: c.feature }}>
-      <div className="flex items-end gap-2">
+    <div className="flex flex-col gap-3.5 rounded-[28px] p-5 lg:flex-row lg:items-center lg:gap-12 lg:px-9" style={{ backgroundColor: c.feature }}>
+      <div className="flex items-end gap-2 lg:flex-1 lg:items-center">
         <Text
           variant="title"
           as="h2"
@@ -43,7 +43,7 @@ function Summary({ stats: { games, questions, people } }: { stats: Stats }) {
         </Text>
         <Scene id="start" width={110} height={70} />
       </div>
-      <div className="flex gap-3">
+      <div className="flex gap-3 lg:flex-1">
         <Stat value={games} label={games === 1 ? "game" : "games"} color={c.onFeature} />
         <Stat value={questions} label={questions === 1 ? "question" : "questions"} color={c.onFeature} />
         <Stat value={people} label={people === 1 ? "person" : "people"} color={c.onFeature} />
@@ -153,7 +153,7 @@ export default function HistoryPage() {
   }
 
   return (
-    <Screen>
+    <Screen wide>
       <TopBar title="Game history" onBack={() => router.back()} />
       {stats?.games ? <Summary stats={stats} /> : null}
 
@@ -178,13 +178,15 @@ export default function HistoryPage() {
               <Text variant="bodyStrong" as="h2" className="mt-1">
                 {section.title}
               </Text>
-              {section.data.map((g) => (
-                <GameRow
-                  key={g.roomId}
-                  game={g}
-                  onPress={() => router.push(`/room/${g.roomId}`)}
-                />
-              ))}
+              <div className="flex flex-col gap-2.5 lg:grid lg:grid-cols-2 lg:gap-5">
+                {section.data.map((g) => (
+                  <GameRow
+                    key={g.roomId}
+                    game={g}
+                    onPress={() => router.push(`/room/${g.roomId}`)}
+                  />
+                ))}
+              </div>
             </section>
           ))}
         </div>

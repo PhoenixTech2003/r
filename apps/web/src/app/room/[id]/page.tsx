@@ -24,7 +24,7 @@ type Room = NonNullable<FunctionReturnType<typeof api.rooms.get>>;
 const c = darkTheme;
 const HOST_GONE_MS = 20_000;
 
-function subscribeHeight(cb: () => void) {
+function subscribeResize(cb: () => void) {
   if (typeof window === "undefined") return () => {};
   window.addEventListener("resize", cb);
   return () => window.removeEventListener("resize", cb);
@@ -34,8 +34,8 @@ function getViewportHeight() {
   return typeof window === "undefined" ? 840 : window.innerHeight;
 }
 
-function useViewportHeight() {
-  return useSyncExternalStore(subscribeHeight, getViewportHeight, () => 840);
+function canDockChat() {
+  return window.matchMedia("(min-width: 80rem)").matches;
 }
 
 export default function RoomRoute() {
@@ -106,7 +106,7 @@ function JoinPrompt({ room }: { room: Room }) {
   if (room.status === "ended") return <Gone />;
 
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-[18px] p-5">
+    <div className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-[18px] p-5 lg:grid lg:max-w-5xl lg:grid-cols-2 lg:content-center lg:gap-x-12 lg:gap-y-6">
       <div className="mt-3 flex flex-col gap-1.5">
         <Text soft>{room.host?.name ?? "Someone"} is hosting</Text>
         <Text variant="title" as="h1">
@@ -122,6 +122,7 @@ function JoinPrompt({ room }: { room: Room }) {
             : CATEGORIES[first].description
         }
         counter={plural(room.questionLimit, "question")}
+        className="lg:col-start-1 lg:row-span-4 lg:row-start-1 lg:justify-center lg:gap-8"
         sceneHeight={96}
       />
 
@@ -420,8 +421,8 @@ function Lobby({ room, call }: { room: Room; call: CallState }) {
   const goHome = () => router.replace("/home");
 
   return (
-    <div className="mx-auto flex h-dvh w-full max-w-3xl flex-col gap-4 p-5">
-      <header className="flex shrink-0 items-center justify-between">
+    <div className="mx-auto flex h-dvh w-full max-w-3xl flex-col gap-4 p-5 lg:grid lg:max-w-7xl lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr_auto_1fr] lg:gap-x-10 lg:p-8">
+      <header className="flex shrink-0 items-center justify-between lg:col-span-2">
         <IconButton
           name="back"
           label="Leave lobby"
@@ -431,7 +432,7 @@ function Lobby({ room, call }: { room: Room; call: CallState }) {
         <div className="w-11" />
       </header>
 
-      <div className="flex shrink-0 flex-col gap-1">
+      <div className="flex shrink-0 flex-col gap-1 lg:self-end">
         <Text soft>
           {room.title}, {plural(room.questionLimit, "question")}
           {room.adultMode ? ", 18+ mode" : ""}
@@ -441,10 +442,11 @@ function Lobby({ room, call }: { room: Room; call: CallState }) {
         </Text>
       </div>
 
-      <VideoTiles members={room.members} meId={room.me._id} call={call} className="min-h-[200px] flex-1" />
-      <CallProblem call={call} />
-      <CallControls call={call} />
-
+      <div className="contents lg:col-start-1 lg:row-span-3 lg:row-start-2 lg:flex lg:min-h-0 lg:flex-col lg:gap-4">
+        <VideoTiles members={room.members} meId={room.me._id} call={call} className="min-h-[200px] flex-1" />
+        <CallProblem call={call} />
+        <CallControls call={call} />
+      </div>
       {room.pendingInvites.length ? (
         <div className="flex shrink-0 items-center gap-2.5">
           <div className="flex">
@@ -464,7 +466,7 @@ function Lobby({ room, call }: { room: Room; call: CallState }) {
         </div>
       ) : null}
 
-      <div className="flex shrink-0 flex-col gap-2.5 sm:mx-auto sm:w-full sm:max-w-md">
+      <div className="flex shrink-0 flex-col gap-2.5 sm:mx-auto sm:w-full sm:max-w-md lg:row-start-4">
         {room.me.isHost ? (
           <>
             {seatsFree(room) ? (
@@ -539,7 +541,8 @@ function Live({
   const [chatOpen, setChatOpen] = useState(false);
   const [deckOpen, setDeckOpen] = useState(false);
   const [seenAt, setSeenAt] = useState(0);
-  const height = useViewportHeight();
+  const height = useSyncExternalStore(subscribeResize, getViewportHeight, () => 840);
+  const dockChat = useSyncExternalStore(subscribeResize, canDockChat, () => false);
 
   const unread = chatOpen ? 0 : (messages ?? []).filter((m) => !m.mine && m.createdAt > seenAt).length;
   const openChat = () => setChatOpen(true);
@@ -553,7 +556,7 @@ function Live({
   const goHome = () => router.replace("/home");
 
   return (
-    <div className="mx-auto flex h-dvh w-full max-w-6xl flex-col gap-3.5 px-5 pt-2.5 pb-4 lg:gap-5 lg:px-8 lg:py-5">
+    <div className="mx-auto flex h-dvh w-full max-w-[1440px] flex-col gap-3.5 px-5 pt-2.5 pb-4 lg:gap-5 lg:px-8 lg:py-5">
       <header className="flex shrink-0 items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full" style={{ backgroundColor: c.accent }} />
@@ -583,7 +586,13 @@ function Live({
         )}
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3.5 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-6">
+      <div
+        className={`flex min-h-0 flex-1 flex-col gap-3.5 lg:grid lg:gap-6 ${
+          chatOpen && dockChat
+            ? "grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_22rem]"
+            : "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]"
+        }`}
+      >
         <div className="flex shrink-0 flex-col gap-3 lg:min-h-0 lg:flex-1">
           <VideoTiles
             members={room.members}
@@ -601,7 +610,7 @@ function Live({
             isHost={room.me.isHost}
             canGoBack={room.currentIndex > 0}
             sceneHeight={height < 760 ? 0 : 80}
-            shortcutsDisabled={chatOpen || deckOpen}
+            shortcutsDisabled={(chatOpen && !dockChat) || deckOpen}
             onNext={() => next({ roomId: room._id }).catch(fail)}
             onPrevious={() => goTo({ roomId: room._id, index: room.currentIndex - 1 }).catch(fail)}
             className="min-h-[210px] lg:max-h-[560px]"
@@ -626,16 +635,26 @@ function Live({
             </div>
           ) : null}
         </div>
+
+        <ChatSheet
+          open={chatOpen}
+          docked={dockChat}
+          onClose={closeChat}
+          roomId={room._id}
+          members={room.members}
+          onlineIds={onlineIds}
+          meId={room.me._id}
+        />
       </div>
 
       <footer className="flex shrink-0 items-center justify-between gap-2 lg:justify-center lg:gap-4">
         <MicCamButtons call={call} />
         <IconButton
           name="chat"
-          label={unread ? `Open chat, ${unread} new` : "Open chat"}
+          label={chatOpen ? "Hide chat" : unread ? `Open chat, ${unread} new` : "Open chat"}
           size={52}
           badge={unread}
-          onPress={openChat}
+          onPress={chatOpen ? closeChat : openChat}
         />
         {room.me.isHost ? (
           <IconButton name="deck" label="Deck overview" size={52} onPress={() => setDeckOpen(true)} />
@@ -649,15 +668,6 @@ function Live({
           onPress={() => leaveOrEnd(room, goHome, () => leave({ roomId: room._id }), () => end({ roomId: room._id }))}
         />
       </footer>
-
-      <ChatSheet
-        open={chatOpen}
-        onClose={closeChat}
-        roomId={room._id}
-        members={room.members}
-        onlineIds={onlineIds}
-        meId={room.me._id}
-      />
 
       <DeckOverview
         open={deckOpen}
@@ -723,9 +733,9 @@ function GameOver({ room }: { room: Room }) {
     ]);
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col">
-      <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
-        <div className="mt-8 flex flex-col gap-3">
+    <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col lg:max-w-6xl lg:px-8">
+      <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5 lg:grid lg:grid-cols-2 lg:content-start lg:gap-x-10">
+        <div className="mt-8 flex flex-col gap-3 lg:col-span-2">
           <div
             className="font-display text-[80px] leading-[84px] tabular-nums sm:text-[88px] sm:leading-[92px]"
             style={{ color: palette.lilac }}
@@ -742,7 +752,7 @@ function GameOver({ room }: { room: Room }) {
           </Text>
         </div>
 
-        <div className="flex gap-1.5" aria-hidden="true">
+        <div className="flex gap-1.5 lg:col-span-2" aria-hidden="true">
           {Array.from({ length: room.questionLimit }, (_, i) => (
             <div
               key={i}
@@ -810,7 +820,7 @@ function GameOver({ room }: { room: Room }) {
         </section>
       </div>
 
-      <div className="flex shrink-0 flex-col gap-3 p-5 pt-2">
+      <div className="flex shrink-0 flex-col gap-3 p-5 pt-2 lg:flex-row lg:justify-center">
         {replayWith.length ? (
           <Button title="Play again with the same people" loading={busy} onPress={again} />
         ) : null}

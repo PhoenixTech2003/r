@@ -9,7 +9,7 @@ type Variant = "display" | "title" | "heading" | "body" | "bodyStrong" | "small"
 
 const VARIANT_CLASSES: Record<Variant, string> = {
   display: "font-display text-[34px] leading-[38px]",
-  title: "font-display text-[28px] leading-[32px]",
+  title: "font-display text-[28px] leading-[32px] lg:text-4xl",
   heading: "font-display text-[22px] leading-[27px]",
   body: "font-body text-[16px] leading-[23px] font-normal",
   bodyStrong: "font-body text-[16px] leading-[23px] font-semibold",
@@ -49,28 +49,28 @@ export function Text({
 export function Screen({
   children,
   className = "",
-  padded = true,
+  wide = false,
   withTabBar = false,
 }: {
   children: ReactNode;
   className?: string;
-  padded?: boolean;
+  wide?: boolean;
   withTabBar?: boolean;
 }) {
   const c = useColors();
   return (
-    <div
-      className="min-h-dvh w-full safe-top"
+    <main
+      className="w-full safe-top"
       style={{ backgroundColor: c.bg, color: c.text }}
     >
       <div
-        className={`mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-5 pt-3 ${padded ? "px-5" : ""} ${
-          withTabBar ? "pb-28 sm:pb-28" : "pb-6 safe-bottom"
+        className={`mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-5 px-5 pt-3 lg:min-h-0 lg:px-10 lg:py-10 ${wide ? "lg:max-w-7xl" : "lg:max-w-2xl"} ${
+          withTabBar ? "pb-28" : "pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]"
         } ${className}`}
       >
         {children}
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -465,10 +465,14 @@ export function Section({ title, children }: { title?: string; children: ReactNo
 
 export function TopBar({ title, onBack, right }: { title?: string; onBack: () => void; right?: ReactNode }) {
   return (
-    <header className="flex items-center justify-between gap-3">
+    <header className="flex items-center justify-between gap-3 lg:justify-start lg:gap-5">
       <IconButton name="back" label="Back" onPress={onBack} />
-      {title ? <Text variant="bodyStrong">{title}</Text> : <div />}
-      {right ?? <div className="w-11" />}
+      {title ? (
+        <Text variant="bodyStrong" as="h1" className="lg:font-display lg:text-3xl lg:font-normal">
+          {title}
+        </Text>
+      ) : <div />}
+      {right ?? <div className="w-11 lg:hidden" />}
     </header>
   );
 }

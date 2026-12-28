@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { SocialButtons } from "@/components/SocialButtons";
-import { Button, Field, OrDivider, Screen, Text, TopBar } from "@/components/ui";
+import { AuthScreen } from "@/components/AuthScreen";
+import { Button, Field, OrDivider, Text, TopBar } from "@/components/ui";
 import { authClient } from "@/lib/auth-client";
 
 export default function SignUpPage() {
@@ -47,7 +48,7 @@ export default function SignUpPage() {
   };
 
   return (
-    <Screen>
+    <AuthScreen>
       <TopBar onBack={() => router.replace("/welcome")} />
       <Text variant="title" as="h1">
         Create your account
@@ -96,6 +97,6 @@ export default function SignUpPage() {
           />
         </div>
       </form>
-    </Screen>
+    </AuthScreen>
   );
 }

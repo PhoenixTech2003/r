@@ -7,7 +7,7 @@ A relationship-building app: up to four people join a live video room and talk t
 | Path | What it is |
 |---|---|
 | `apps/mobile` | Expo (React Native) app for iOS and Android |
-| `apps/web` | Next.js Progressive Web App (PWA) for iOS Safari, Android, and desktop browsers |
+| `apps/web` | Next.js web app with a desktop layout and installable PWA for phones and computers |
 | `packages/backend` | Convex backend: schema, functions, Better Auth, agent and presence components |
 | `packages/shared` | Categories, product rules, theme colors, SVG scenes and icon paths used by all clients |
 | `docs/` | How each part works. Updated with every change (see `agent.md`) |

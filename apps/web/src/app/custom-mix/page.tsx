@@ -4,11 +4,12 @@ import { CATEGORY_IDS, type CategoryId } from "@r/shared";
 import { useMutation, useQuery } from "convex/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { CategoryPicker } from "@/components/CategoryPicker";
 import { CategoryTile } from "@/components/category";
 import { showDialog, showError } from "@/components/Dialog";
 import { Icon } from "@/components/Icon";
 import { Skeleton } from "@/components/Skeleton";
-import { Button, Field, Loading, Screen, Segmented, Text, Toggle, TopBar } from "@/components/ui";
+import { Field, Loading, Text, Toggle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { buildSearchParams } from "@/lib/gameParams";
 import { useColors } from "@/theme/ThemeProvider";
@@ -53,21 +54,14 @@ function CustomMixContent() {
   };
 
   return (
-    <Screen>
-      <TopBar title="New game" onBack={() => router.back()} />
-      <Segmented
-        value="custom"
-        onChange={(v) => {
-          if (v === "standard") {
-            router.replace(`/new-game${buildSearchParams({ invite })}`);
-          }
-        }}
-        options={[
-          { value: "standard", label: "One category" },
-          { value: "custom", label: "Custom mix" },
-        ]}
-      />
-      <div className="flex flex-1 flex-col gap-4 pb-2">
+    <CategoryPicker
+      mode="custom"
+      invite={invite}
+      disabled={picked.length < 2}
+      busy={busy}
+      onNext={() => void next()}
+    >
+      <div className="flex flex-1 flex-col gap-4 pb-2 lg:grid lg:grid-cols-[minmax(0,1fr)_16rem] lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-x-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
         {saved === undefined ? (
           <div className="flex gap-2" aria-label="Loading saved mixes" role="status">
             <Skeleton width={110} height={44} radius={22} />
@@ -81,7 +75,7 @@ function CustomMixContent() {
               {saved.map((g) => (
                 <div
                   key={g._id}
-                  className="inline-flex h-11 items-center rounded-full pl-4 pr-1.5"
+                  className="inline-flex min-h-11 max-w-full items-center rounded-full pl-4 pr-1.5"
                   style={{ backgroundColor: c.surface }}
                 >
                   <button
@@ -97,7 +91,7 @@ function CustomMixContent() {
                         })}`,
                       )
                     }
-                    className="h-full cursor-pointer pr-1 text-[14px] font-semibold"
+                    className="min-h-11 cursor-pointer pr-1 wrap-anywhere text-[14px] font-semibold"
                     style={{ color: c.text }}
                   >
                     {g.name}
@@ -131,7 +125,7 @@ function CustomMixContent() {
 
         <Field label="Name this mix" value={name} onChangeText={setName} placeholder="Date night" />
 
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 gap-2.5 lg:col-start-1 lg:row-span-4 lg:row-start-1 lg:grid-cols-4 lg:gap-4">
           {CATEGORY_IDS.map((id) => (
             <CategoryTile
               key={id}
@@ -151,16 +145,7 @@ function CustomMixContent() {
             : `${picked.length} categories picked. Questions are spread evenly across them.`}
         </Text>
       </div>
-      <div className="sticky bottom-0 pt-2 pb-2" style={{ backgroundColor: c.bg }}>
-        <Button
-          title="Next"
-          disabled={picked.length < 2}
-          loading={busy}
-          className="w-full"
-          onPress={() => void next()}
-        />
-      </div>
-    </Screen>
+    </CategoryPicker>
   );
 }
 

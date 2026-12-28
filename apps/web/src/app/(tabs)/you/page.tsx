@@ -71,7 +71,7 @@ export default function YouPage() {
 
   if (!me) {
     return (
-      <Screen withTabBar>
+      <Screen withTabBar wide>
         <div className="flex flex-col gap-3.5" aria-label="Loading settings" role="status">
           <Text variant="title" as="h1" className="mb-1.5">
             Settings
@@ -142,191 +142,196 @@ export default function YouPage() {
   const showInstallRow = !standalone && (iosNeedsInstall || Boolean(deferred));
 
   return (
-    <Screen withTabBar>
+    <Screen withTabBar wide>
       <Text variant="title" as="h1">
         Settings
       </Text>
 
-      <Section>
-        <div className="flex items-center gap-4">
-          <AvatarPicker
-            size={72}
-            value={me.avatarUrl}
-            onChange={(img) => {
-              setSavingPhoto(true);
-              void (async () => {
-                try {
-                  const avatarId = await uploadImageBlob(await uploadUrl(), img.blob, img.mimeType);
-                  await update({ avatarId });
-                } catch (e) {
-                  showError("Couldn't update your photo", e);
-                } finally {
-                  URL.revokeObjectURL(img.previewUrl);
-                  setSavingPhoto(false);
-                }
-              })();
-            }}
-          />
-          <div className="min-w-0 flex-1">
-            <Text variant="heading" as="div" className="truncate">
-              {me.name}
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:gap-x-8 lg:gap-y-5">
+        <div className="flex min-w-0 flex-col gap-5">
+          <Section>
+            <div className="flex items-center gap-4">
+              <AvatarPicker
+                size={72}
+                value={me.avatarUrl}
+                onChange={(img) => {
+                  setSavingPhoto(true);
+                  void (async () => {
+                    try {
+                      const avatarId = await uploadImageBlob(await uploadUrl(), img.blob, img.mimeType);
+                      await update({ avatarId });
+                    } catch (e) {
+                      showError("Couldn't update your photo", e);
+                    } finally {
+                      URL.revokeObjectURL(img.previewUrl);
+                      setSavingPhoto(false);
+                    }
+                  })();
+                }}
+              />
+              <div className="min-w-0 flex-1">
+                <Text variant="heading" as="div" className="truncate">
+                  {me.name}
+                </Text>
+                <Text soft as="div" className="truncate">
+                  @{me.username}
+                </Text>
+                {savingPhoto ? (
+                  <Text variant="small" soft>
+                    Saving photo…
+                  </Text>
+                ) : null}
+              </div>
+            </div>
+          </Section>
+
+          <Section title="Appearance">
+            <Segmented<Appearance>
+              value={appearance}
+              onChange={setAppearance}
+              options={[
+                { value: "system", label: "Match device" },
+                { value: "light", label: "Light" },
+                { value: "dark", label: "Dark" },
+              ]}
+            />
+            <Text variant="small" soft>
+              Game rooms are always dark.
             </Text>
-            <Text soft as="div" className="truncate">
-              @{me.username}
-            </Text>
-            {savingPhoto ? (
+          </Section>
+        </div>
+        <div className="flex min-w-0 flex-col gap-5 lg:col-start-2 lg:row-span-2">
+          <Section title="Notifications">
+            {pushState === "needs-ios-install" ? (
+              <div className="flex flex-col gap-2.5 rounded-2xl p-3.5" style={{ backgroundColor: c.surface }}>
+                <Text variant="smallStrong">Add R to your Home Screen for push notifications</Text>
+                <Text variant="small" soft>
+                  On iPhone and iPad, Safari requires installing R to your Home Screen before push notifications can be enabled.
+                </Text>
+                <Button
+                  small
+                  kind="secondary"
+                  title="How to install"
+                  onPress={() => setIosGuideOpen(true)}
+                  className="self-start"
+                />
+              </div>
+            ) : pushState === "prompt" ? (
+              <div className="flex flex-col gap-2.5 rounded-2xl p-3.5" style={{ backgroundColor: c.surface }}>
+                <Text variant="smallStrong">Turn on push notifications</Text>
+                <Text variant="small" soft>
+                  Get notified about game invites, mentions, and friend requests on this device.
+                </Text>
+                <Button
+                  small
+                  title="Enable push notifications"
+                  loading={pushBusy}
+                  onPress={() => void handleEnablePush()}
+                  className="self-start"
+                />
+              </div>
+            ) : pushState === "subscribed" ? (
+              <div className="flex flex-col gap-2 rounded-2xl p-3.5" style={{ backgroundColor: c.surface }}>
+                <Text variant="smallStrong">Push notifications are enabled on this device</Text>
+                <Button
+                  small
+                  kind="outline"
+                  title="Disable on this device"
+                  loading={pushBusy}
+                  onPress={() => void handleDisablePush()}
+                  className="self-start"
+                  style={{ borderColor: c.rule }}
+                />
+              </div>
+            ) : pushState === "denied" ? (
+              <div className="flex flex-col gap-1 rounded-2xl p-3.5" style={{ backgroundColor: c.surface }}>
+                <Text variant="smallStrong">Push notifications are blocked</Text>
+                <Text variant="small" soft>
+                  To turn them back on, allow notifications for R in your browser or iOS device settings, then reload.
+                </Text>
+              </div>
+            ) : pushState === "unconfigured" ? (
               <Text variant="small" soft>
-                Saving photo…
+                Web push notifications aren’t configured on this deployment yet.
+              </Text>
+            ) : pushState === "unsupported" ? (
+              <Text variant="small" soft>
+                Push notifications aren’t supported in this browser.
               </Text>
             ) : null}
-          </div>
+
+            <Toggle
+              label="Friends coming online"
+              description="Get a notification when a friend opens R."
+              value={me.notifyFriendOnline}
+              onChange={(on) =>
+                void setNotifyOnline({ on }).catch((e) => showError("Couldn't update notification setting", e))
+              }
+            />
+            <Text variant="small" soft>
+              Invites, mentions and friend requests are always sent when push notifications are enabled.
+            </Text>
+          </Section>
+
+          <Section title="18+ mode">
+            <Toggle
+              label="Allow 18+ questions"
+              description={
+                me.isAdult
+                  ? "More intimate Romance & Intimacy questions. Only used in rooms where everyone has this on."
+                  : "Only available if you're 18 or older."
+              }
+              value={me.adultModeOptIn}
+              disabled={!me.isAdult}
+              onChange={toggleAdult}
+            />
+          </Section>
+
+          <AppVersion />
         </div>
-      </Section>
+        <div className="flex min-w-0 flex-col gap-5">
+          {showInstallRow ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (iosNeedsInstall) {
+                  setIosGuideOpen(true);
+                } else {
+                  void installPromptStore.prompt();
+                }
+              }}
+              className="flex min-h-11 w-full cursor-pointer items-center justify-between px-1.5 py-2 text-left"
+            >
+              <Text variant="bodyStrong">Install app</Text>
+              <Text variant="smallStrong" soft>
+                {iosNeedsInstall ? "How to install" : "Install"}
+              </Text>
+            </button>
+          ) : null}
 
-      <Section title="Appearance">
-        <Segmented<Appearance>
-          value={appearance}
-          onChange={setAppearance}
-          options={[
-            { value: "system", label: "Match device" },
-            { value: "light", label: "Light" },
-            { value: "dark", label: "Dark" },
-          ]}
-        />
-        <Text variant="small" soft>
-          Game rooms are always dark.
-        </Text>
-      </Section>
+          <Link
+            href="/history"
+            className="flex min-h-11 items-center justify-between px-1.5 py-2"
+          >
+            <Text variant="bodyStrong">Game history</Text>
+          </Link>
 
-      <Section title="Notifications">
-        {pushState === "needs-ios-install" ? (
-          <div className="flex flex-col gap-2.5 rounded-2xl p-3.5" style={{ backgroundColor: c.surface }}>
-            <Text variant="smallStrong">Add R to your Home Screen for push notifications</Text>
-            <Text variant="small" soft>
-              On iPhone and iPad, Safari requires installing R to your Home Screen before push notifications can be enabled.
-            </Text>
-            <Button
-              small
-              kind="secondary"
-              title="How to install"
-              onPress={() => setIosGuideOpen(true)}
-              className="self-start"
-            />
-          </div>
-        ) : pushState === "prompt" ? (
-          <div className="flex flex-col gap-2.5 rounded-2xl p-3.5" style={{ backgroundColor: c.surface }}>
-            <Text variant="smallStrong">Turn on push notifications</Text>
-            <Text variant="small" soft>
-              Get notified about game invites, mentions, and friend requests on this device.
-            </Text>
-            <Button
-              small
-              title="Enable push notifications"
-              loading={pushBusy}
-              onPress={() => void handleEnablePush()}
-              className="self-start"
-            />
-          </div>
-        ) : pushState === "subscribed" ? (
-          <div className="flex flex-col gap-2 rounded-2xl p-3.5" style={{ backgroundColor: c.surface }}>
-            <Text variant="smallStrong">Push notifications are enabled on this device</Text>
-            <Button
-              small
-              kind="outline"
-              title="Disable on this device"
-              loading={pushBusy}
-              onPress={() => void handleDisablePush()}
-              className="self-start"
-              style={{ borderColor: c.rule }}
-            />
-          </div>
-        ) : pushState === "denied" ? (
-          <div className="flex flex-col gap-1 rounded-2xl p-3.5" style={{ backgroundColor: c.surface }}>
-            <Text variant="smallStrong">Push notifications are blocked</Text>
-            <Text variant="small" soft>
-              To turn them back on, allow notifications for R in your browser or iOS device settings, then reload.
-            </Text>
-          </div>
-        ) : pushState === "unconfigured" ? (
-          <Text variant="small" soft>
-            Web push notifications aren’t configured on this deployment yet.
-          </Text>
-        ) : pushState === "unsupported" ? (
-          <Text variant="small" soft>
-            Push notifications aren’t supported in this browser.
-          </Text>
-        ) : null}
+          <Link
+            href="/blocked"
+            className="flex min-h-11 items-center justify-between px-1.5 py-2"
+          >
+            <Text variant="bodyStrong">Blocked people</Text>
+            <Text soft>{blocked?.length ?? 0}</Text>
+          </Link>
 
-        <Toggle
-          label="Friends coming online"
-          description="Get a notification when a friend opens R."
-          value={me.notifyFriendOnline}
-          onChange={(on) =>
-            void setNotifyOnline({ on }).catch((e) => showError("Couldn't update notification setting", e))
-          }
-        />
-        <Text variant="small" soft>
-          Invites, mentions and friend requests are always sent when push notifications are enabled.
-        </Text>
-      </Section>
-
-      <Section title="18+ mode">
-        <Toggle
-          label="Allow 18+ questions"
-          description={
-            me.isAdult
-              ? "More intimate Romance & Intimacy questions. Only used in rooms where everyone has this on."
-              : "Only available if you're 18 or older."
-          }
-          value={me.adultModeOptIn}
-          disabled={!me.isAdult}
-          onChange={toggleAdult}
-        />
-      </Section>
-
-      {showInstallRow ? (
-        <button
-          type="button"
-          onClick={() => {
-            if (iosNeedsInstall) {
-              setIosGuideOpen(true);
-            } else {
-              void installPromptStore.prompt();
-            }
-          }}
-          className="flex min-h-11 w-full cursor-pointer items-center justify-between px-1.5 py-2 text-left"
-        >
-          <Text variant="bodyStrong">Install app</Text>
-          <Text variant="smallStrong" soft>
-            {iosNeedsInstall ? "How to install" : "Install"}
-          </Text>
-        </button>
-      ) : null}
-
-      <Link
-        href="/history"
-        className="flex min-h-11 items-center justify-between px-1.5 py-2"
-      >
-        <Text variant="bodyStrong">Game history</Text>
-      </Link>
-
-      <Link
-        href="/blocked"
-        className="flex min-h-11 items-center justify-between px-1.5 py-2"
-      >
-        <Text variant="bodyStrong">Blocked people</Text>
-        <Text soft>{blocked?.length ?? 0}</Text>
-      </Link>
-
-      <AppVersion />
-
-      <Button
-        title="Sign out"
-        kind="outline"
-        onPress={() => void authClient.signOut()}
-        style={{ borderColor: c.rule }}
-      />
-
+          <Button
+            title="Sign out"
+            kind="outline"
+            onPress={() => void authClient.signOut()}
+            style={{ borderColor: c.rule }}
+          />
+        </div>
+      </div>
       <IosInstallSheet open={iosGuideOpen} onClose={() => setIosGuideOpen(false)} />
     </Screen>
   );

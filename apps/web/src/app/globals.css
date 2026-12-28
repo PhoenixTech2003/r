@@ -65,12 +65,12 @@ body {
   min-height: 100dvh;
 }
 
-.font-display {
+@utility font-display {
   font-family: var(--font-gloock), Georgia, serif;
   font-weight: 400;
 }
 
-.font-body {
+@utility font-body {
   font-family: var(--font-figtree), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -87,12 +87,23 @@ body {
 }
 
 /* Hide scrollbars cleanly for horizontal rails while preserving scrolling */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
+@utility no-scrollbar {
+  &::-webkit-scrollbar {
+    display: none;
+  }
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+@layer components {
+  .recent-games {
+    @apply no-scrollbar -mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5;
+    @apply lg:mx-0 lg:grid lg:grid-cols-2 lg:gap-4 lg:overflow-visible lg:px-0 xl:grid-cols-3;
+  }
+
+  .recent-games > * {
+    @apply w-[236px] lg:w-full;
+  }
 }
 
 @keyframes r-pulse {
@@ -143,4 +154,26 @@ body {
 
 .r-slide-up {
   animation: r-slide-up 200ms ease-out forwards;
+}
+
+@media (width >= 64rem) {
+  html {
+    scroll-padding-top: 6rem;
+  }
+
+  :is(a, button, input, select, textarea):focus-visible {
+    outline: 3px solid var(--r-accent);
+    outline-offset: 3px;
+  }
+
+  :is(a, button):hover:not(:disabled) {
+    filter: brightness(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .r-zoom-in,
+  .r-slide-up {
+    animation: none;
+  }
 }

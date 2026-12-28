@@ -9,7 +9,7 @@ function prepareSvg(xml: string): string {
   return xml.replaceAll("Gloock_400Regular", "var(--font-gloock), Georgia, serif");
 }
 
-export function Scene({ id, width, height }: { id: SceneId; width?: number | string; height: number }) {
+export function Scene({ id, width, height }: { id: SceneId; width?: number | string; height: number | string }) {
   return (
     <div
       aria-hidden="true"
@@ -43,7 +43,7 @@ export function DepthMeter({ category }: { category: CategoryId }) {
 function Check({ ink, bg }: { ink: string; bg: string }) {
   return (
     <div
-      className="absolute top-3 left-3 flex h-[26px] w-[26px] items-center justify-center rounded-full"
+      className="absolute top-3 right-3 flex size-[26px] items-center justify-center rounded-full lg:right-auto lg:left-3"
       style={{ backgroundColor: ink }}
     >
       <Icon name="check" size={16} color={bg} strokeWidth={3} />
@@ -70,15 +70,14 @@ export function CategoryRow({
       type="button"
       aria-pressed={selected}
       onClick={onPress}
-      className="relative flex h-[150px] w-full cursor-pointer overflow-hidden rounded-3xl text-left transition-transform active:scale-[0.99]"
+      className="relative flex min-h-[150px] w-full cursor-pointer overflow-hidden rounded-3xl text-left transition-transform active:scale-[0.99] lg:flex-col-reverse lg:items-center lg:py-3"
       style={{
         backgroundColor: c.color,
         border: `3px solid ${selected ? ringColor : "transparent"}`,
       }}
     >
       <div
-        className="flex flex-1 flex-col justify-end gap-1.5 p-3.5"
-        style={{ paddingTop: selected ? 44 : 14 }}
+        className="flex flex-1 flex-col justify-end gap-1.5 p-3.5 lg:w-full lg:justify-start lg:px-4 lg:py-1 lg:[&>div]:mt-auto"
       >
         <span className="font-display text-[21px] leading-[24px]" style={{ color: c.ink }}>
           {c.name}
@@ -88,8 +87,8 @@ export function CategoryRow({
         </span>
         <DepthMeter category={category} />
       </div>
-      <div className="flex w-[148px] shrink-0 items-end justify-end pr-1.5 pb-1">
-        <Scene id={category} width={142} height={112} />
+      <div className="h-28 w-[148px] shrink-0 self-end pr-1.5 pb-1 lg:h-[clamp(5rem,12dvh,7rem)] lg:w-full lg:pr-0">
+        <Scene id={category} height="100%" />
       </div>
       {selected ? <Check ink={c.ink} bg={bgColor} /> : null}
     </button>
@@ -116,7 +115,7 @@ export function CategoryTile({
       role="checkbox"
       aria-checked={selected}
       onClick={onPress}
-      className="relative flex h-[172px] w-full cursor-pointer flex-col justify-between overflow-hidden rounded-[22px] p-2.5 pb-3 text-left transition-transform active:scale-[0.98]"
+      className="relative flex h-[172px] w-full cursor-pointer lg:h-auto lg:min-h-48 lg:gap-3 lg:px-2 xl:p-4 flex-col justify-between overflow-hidden rounded-[22px] p-2.5 pb-3 text-left transition-transform active:scale-[0.98]"
       style={{
         backgroundColor: c.color,
         border: `3px solid ${selected ? ringColor : "transparent"}`,
@@ -124,7 +123,7 @@ export function CategoryTile({
     >
       <Scene id={category} height={86} />
       <div className="flex flex-col gap-1 px-0.5">
-        <span className="font-display text-[16px] leading-[19px]" style={{ color: c.ink }}>
+        <span className="font-display wrap-anywhere text-[16px] leading-[19px] lg:max-xl:text-[15px]" style={{ color: c.ink }}>
           {c.name}
         </span>
         <DepthMeter category={category} />

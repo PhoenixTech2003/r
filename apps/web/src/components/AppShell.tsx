@@ -11,6 +11,7 @@ import { convex, isConvexConfigured } from "@/lib/convex";
 import { installPromptStore, registerServiceWorker } from "@/lib/pwa";
 import { ThemeProvider, useColors } from "@/theme/ThemeProvider";
 import { DialogHost } from "./Dialog";
+import { Navigation } from "./Navigation";
 import { OfflineBanner } from "./OfflineBanner";
 import { Button, Loading, Screen, Text } from "./ui";
 import { UpdateBanner } from "./UpdateBanner";
@@ -105,6 +106,7 @@ function AuthGate({ children }: { children: ReactNode }) {
   return (
     <>
       {ready && profile ? <SignedInServices profileId={profile._id} /> : null}
+      {allowed && profile && !pathname.startsWith("/room/") ? <Navigation /> : null}
       {allowed ? children : <Loading />}
     </>
   );

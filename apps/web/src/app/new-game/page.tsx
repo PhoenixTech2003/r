@@ -3,8 +3,9 @@
 import { CATEGORY_IDS, type CategoryId } from "@r/shared";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { CategoryPicker } from "@/components/CategoryPicker";
 import { CategoryRow } from "@/components/category";
-import { Button, Loading, Screen, Segmented, TopBar } from "@/components/ui";
+import { Loading } from "@/components/ui";
 import { buildSearchParams } from "@/lib/gameParams";
 import { useColors } from "@/theme/ThemeProvider";
 
@@ -16,21 +17,17 @@ function NewGameContent() {
   const [picked, setPicked] = useState<CategoryId | null>(null);
 
   return (
-    <Screen>
-      <TopBar title="New game" onBack={() => router.back()} />
-      <Segmented
-        value="standard"
-        onChange={(v) => {
-          if (v === "custom") {
-            router.replace(`/custom-mix${buildSearchParams({ invite })}`);
-          }
-        }}
-        options={[
-          { value: "standard", label: "One category" },
-          { value: "custom", label: "Custom mix" },
-        ]}
-      />
-      <div className="flex flex-1 flex-col gap-3 pb-2">
+    <CategoryPicker
+      mode="standard"
+      invite={invite}
+      disabled={!picked}
+      onNext={() => {
+        if (picked) {
+          router.push(`/game-settings${buildSearchParams({ mode: "standard", categories: picked, invite })}`);
+        }
+      }}
+    >
+      <div className="flex flex-1 flex-col gap-3 pb-2 lg:grid lg:grid-cols-4 lg:gap-4">
         {CATEGORY_IDS.map((id) => (
           <CategoryRow
             key={id}
@@ -42,24 +39,7 @@ function NewGameContent() {
           />
         ))}
       </div>
-      <div className="sticky bottom-0 pt-2 pb-2" style={{ backgroundColor: c.bg }}>
-        <Button
-          title="Next"
-          disabled={!picked}
-          className="w-full"
-          onPress={() => {
-            if (!picked) return;
-            router.push(
-              `/game-settings${buildSearchParams({
-                mode: "standard",
-                categories: picked,
-                invite,
-              })}`,
-            );
-          }}
-        />
-      </div>
-    </Screen>
+    </CategoryPicker>
   );
 }
 

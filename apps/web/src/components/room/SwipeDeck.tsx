@@ -178,7 +178,7 @@ export function SwipeDeck({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
       if (isInteractiveElement(document.activeElement)) return;
-      if (document.querySelector('[role="alertdialog"], [role="dialog"]')) return;
+      if (document.querySelector('[role="alertdialog"], [role="dialog"][aria-modal="true"]')) return;
 
       if (e.key === "ArrowRight") {
         e.preventDefault();

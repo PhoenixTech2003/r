@@ -24,9 +24,10 @@ function TrashIcon({ color }: { color: string }) {
   );
 }
 
-/** Room chat. Bottom sheet on mobile, right-side drawer on desktop. */
+/** Room chat. Bottom sheet on phones, drawer on laptops, docked beside the deck on wide screens. */
 export function ChatSheet({
   open,
+  docked,
   onClose,
   roomId,
   members,
@@ -34,6 +35,7 @@ export function ChatSheet({
   meId,
 }: {
   open: boolean;
+  docked: boolean;
   onClose: () => void;
   roomId: Id<"rooms">;
   members: Member[];
@@ -59,21 +61,22 @@ export function ChatSheet({
     [query, members, meId],
   );
 
-  // Close on Escape (unless a confirmation alertdialog is open on top).
+  // Escape closes only the topmost dialog.
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (document.querySelector('[role="alertdialog"]')) return;
+      if (docked && document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, onClose, docked]);
 
   // Track visualViewport so iOS/Android virtual keyboards never hide the composer.
   useEffect(() => {
-    if (!open || typeof window === "undefined") return;
+    if (docked || !open || typeof window === "undefined") return;
     const vv = window.visualViewport;
     if (!vv) return;
 
@@ -87,7 +90,7 @@ export function ChatSheet({
       vv.removeEventListener("resize", sync);
       vv.removeEventListener("scroll", sync);
     };
-  }, [open]);
+  }, [open, docked]);
 
   // Auto-scroll to newest message whenever the drawer opens or new messages arrive.
   const messageCount = messages?.length ?? 0;
@@ -150,26 +153,30 @@ export function ChatSheet({
 
   return (
     <div
-      className="fixed right-0 left-0 z-40 flex items-end justify-center lg:inset-0 lg:items-stretch lg:justify-end"
-      style={
-        viewportStyle
-          ? { top: viewportStyle.top, height: viewportStyle.height }
-          : { top: 0, bottom: 0 }
-      }
+      className={docked
+        ? "min-h-0"
+        : "fixed inset-0 z-40 flex items-end justify-center lg:items-stretch lg:justify-end"}
+      style={!docked && viewportStyle ? viewportStyle : undefined}
     >
-      <button
-        type="button"
-        aria-label="Close chat"
-        onClick={onClose}
-        className="fixed inset-0 cursor-default"
-        style={{ backgroundColor: "rgba(30,13,22,0.58)" }}
-      />
+      {!docked ? (
+        <button
+          type="button"
+          aria-label="Close chat"
+          onClick={onClose}
+          className="fixed inset-0 cursor-default"
+          style={{ backgroundColor: "rgba(30,13,22,0.58)" }}
+        />
+      ) : null}
 
       <div
         role="dialog"
-        aria-modal="true"
+        aria-modal={!docked}
         aria-label="Room chat"
-        className="r-slide-up relative z-10 flex h-full max-h-[75dvh] w-full flex-col gap-3 rounded-t-[28px] px-[18px] pt-3 pb-[max(env(safe-area-inset-bottom,0px),16px)] shadow-2xl lg:h-full lg:max-h-none lg:w-[400px] lg:rounded-t-none lg:rounded-l-[28px] lg:pt-5 lg:pb-5"
+        className={`relative z-10 flex h-full w-full flex-col gap-3 px-[18px] pt-3 pb-[max(env(safe-area-inset-bottom,0px),16px)] lg:py-5 ${
+          docked
+            ? "rounded-[28px]"
+            : "r-slide-up max-h-[75dvh] rounded-t-[28px] shadow-2xl lg:max-h-none lg:w-[400px] lg:rounded-t-none lg:rounded-l-[28px]"
+        }`}
         style={{ backgroundColor: c.surface, color: c.text }}
       >
         <div
@@ -219,7 +226,7 @@ export function ChatSheet({
                     </Text>
                   ) : null}
                   <div
-                    className="rounded-2xl px-3 py-2"
+                    className="max-w-full rounded-2xl px-3 py-2 wrap-anywhere"
                     style={{ backgroundColor: item.mine ? c.primary : c.bg }}
                   >
                     {renderBody(item.body, item.mine)}

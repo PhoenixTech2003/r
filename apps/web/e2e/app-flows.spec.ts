@@ -15,7 +15,7 @@ test.describe("Core app flows: Home, Friends, Alerts, New Game, and Settings", (
     await expect(page.getByText("Friends online", { exact: true })).toBeVisible();
     await expect(page.getByText("Recent games", { exact: true })).toBeVisible();
 
-    // Navigate to Friends via TabBar
+    // Navigate to Friends via primary navigation
     await page.getByRole("link", { name: "Friends" }).click();
     await expect(page).toHaveURL(/\/friends$/);
     await expect(page.getByText("Sam", { exact: true })).toBeVisible();

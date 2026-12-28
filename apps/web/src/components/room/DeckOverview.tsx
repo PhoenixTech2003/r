@@ -50,7 +50,7 @@ export function DeckOverview({
       className="fixed inset-0 z-40 flex flex-col safe-top safe-bottom"
       style={{ backgroundColor: c.bg, color: c.text }}
     >
-      <div className="mx-auto flex h-full w-full max-w-2xl flex-col gap-[18px] p-5">
+      <div className="mx-auto flex h-full w-full max-w-2xl flex-col lg:max-w-6xl lg:py-10 gap-[18px] p-5">
         <div className="flex shrink-0 items-center justify-between gap-3">
           <IconButton name="back" label="Back to game" onPress={onClose} bg={c.surface} color={c.text} />
           <div
@@ -69,11 +69,11 @@ export function DeckOverview({
             {title}
           </Text>
           <Text color={c.textSoft}>
-            Question {currentIndex + 1} of {questionLimit}. Tap a card to take everyone back to it.
+            Question {currentIndex + 1} of {questionLimit}. Choose a card to take everyone back to it.
           </Text>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pb-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pb-4 lg:grid lg:grid-cols-2 lg:content-start lg:gap-4 lg:p-1">
           {questions.map((q) => {
             const now = q.index === currentIndex;
             const cat = CATEGORIES[q.category];
@@ -101,7 +101,7 @@ export function DeckOverview({
                 <div className="flex flex-1 flex-col gap-1">
                   <Text color={now ? cat.ink : c.text}>{q.text}</Text>
                   <Text variant="label" color={now ? cat.ink : c.textSoft}>
-                    {now ? "Showing now" : "Talked through. Tap to go back"}
+                    {now ? "Showing now" : "Talked through. Go back to this card"}
                   </Text>
                 </div>
               </button>
