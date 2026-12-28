@@ -31,7 +31,9 @@ Set with `pnpm exec convex env set NAME value` from `packages/backend`.
 
 ## Push notifications
 
-Push uses the Expo project id in `app.json` (`expo.extra.eas.projectId`, project `@retr0265/r`). Android push also needs FCM credentials uploaded to EAS (`eas credentials`). Builds and OTA updates are in [releases.md](releases.md). Push only works in a development or store build on a real device.
+For Web Push, deploy the Convex Node action with all three VAPID variables, then deploy the web app with the matching public key. Check delivery in [Settings → Notifications](web-pwa.md) using **Send test notification**.
+
+Mobile push uses the Expo project id in `app.json` (`expo.extra.eas.projectId`, project `@retr0265/r`). Android push also needs FCM credentials uploaded to EAS (`eas credentials`). Builds and OTA updates are in [releases.md](releases.md). Mobile push requires a development or store build on a real device.
 
 ## Native builds
 
