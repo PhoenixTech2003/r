@@ -54,16 +54,24 @@ function readStoredAppearance(): Appearance {
 
 function syncThemeMeta(bg: string, dark: boolean) {
   if (typeof document === "undefined") return;
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  const mode = dark ? "dark" : "light";
+  document.documentElement.dataset.theme = mode;
+  document.documentElement.style.colorScheme = mode;
   document.documentElement.style.backgroundColor = bg;
   document.body.style.backgroundColor = bg;
-  let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]:not([media])');
-  if (!meta) {
-    meta = document.createElement("meta");
+
+  const existing = Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'));
+  if (existing.length === 0) {
+    const meta = document.createElement("meta");
     meta.name = "theme-color";
+    meta.content = bg;
     document.head.appendChild(meta);
+  } else {
+    // Update all existing theme-color tags in place instead of removing React-managed head nodes.
+    for (const el of existing) {
+      el.content = bg;
+    }
   }
-  meta.content = bg;
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {

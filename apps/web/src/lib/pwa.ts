@@ -128,12 +128,42 @@ export async function subscribeToWebPush(): Promise<{
 
 export async function unsubscribeFromWebPush(): Promise<string | null> {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return null;
-  const reg = await navigator.serviceWorker.ready;
+  const reg =
+    (await navigator.serviceWorker.getRegistration("/")) ??
+    (await navigator.serviceWorker.getRegistration());
+  if (!reg || !("pushManager" in reg)) return null;
   const sub = await reg.pushManager.getSubscription();
   if (!sub) return null;
   const endpoint = sub.endpoint;
   await sub.unsubscribe();
   return endpoint;
+}
+
+// --- App Badging API ---
+
+type BadgingNavigator = Navigator & {
+  setAppBadge?: (contents?: number) => Promise<void>;
+  clearAppBadge?: () => Promise<void>;
+};
+
+export function clearAppBadge(): void {
+  if (typeof navigator === "undefined") return;
+  const nav = navigator as BadgingNavigator;
+  if (typeof nav.clearAppBadge === "function") {
+    void nav.clearAppBadge().catch(() => {});
+  }
+}
+
+export function setAppBadge(count: number): void {
+  if (typeof navigator === "undefined") return;
+  if (!Number.isFinite(count) || count <= 0) {
+    clearAppBadge();
+    return;
+  }
+  const nav = navigator as BadgingNavigator;
+  if (typeof nav.setAppBadge === "function") {
+    void nav.setAppBadge(Math.floor(count)).catch(() => {});
+  }
 }
 
 // --- Service Worker Update Store ---
@@ -143,6 +173,12 @@ type SwState = {
   updateReady: boolean;
   updateKey: number;
 };
+
+const SERVER_SW_SNAPSHOT: SwState = Object.freeze({
+  registration: null,
+  updateReady: false,
+  updateKey: 0,
+});
 
 let swState: SwState = {
   registration: null,
@@ -162,13 +198,24 @@ export const swStore = {
     return () => swListeners.delete(listener);
   },
   getSnapshot: () => swState,
-  getServerSnapshot: (): SwState => ({ registration: null, updateReady: false, updateKey: 0 }),
+  getServerSnapshot: (): SwState => SERVER_SW_SNAPSHOT,
 };
 
 export function registerServiceWorker(onNavigate?: (url: string) => void) {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
   if (swInitialized) return;
   swInitialized = true;
+
+  if (
+    process.env.NODE_ENV === "development" &&
+    process.env.NEXT_PUBLIC_ENABLE_DEV_SW !== "1"
+  ) {
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+      .catch(() => {});
+    return;
+  }
 
   let refreshing = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
@@ -224,12 +271,46 @@ export async function checkForSwUpdate(): Promise<boolean> {
   const reg = swState.registration ?? (await navigator.serviceWorker.getRegistration("/"));
   if (!reg) return false;
   await reg.update();
-  if (reg.waiting) {
+
+  const markWaiting = () => {
     swState = { registration: reg, updateReady: true, updateKey: swState.updateKey + 1 };
     emitSw();
+  };
+
+  if (reg.waiting) {
+    markWaiting();
     return true;
   }
-  return false;
+
+  const installing = reg.installing;
+  if (!installing) return false;
+
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (ready: boolean) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      installing.removeEventListener("statechange", onStateChange);
+      if (ready) markWaiting();
+      resolve(ready);
+    };
+
+    const onStateChange = () => {
+      if (installing.state === "installed") {
+        finish(Boolean(navigator.serviceWorker.controller && reg.waiting));
+      } else if (installing.state === "redundant" || installing.state === "activated") {
+        finish(false);
+      }
+    };
+
+    const timer = window.setTimeout(() => {
+      finish(Boolean(navigator.serviceWorker.controller && reg.waiting));
+    }, 8000);
+
+    installing.addEventListener("statechange", onStateChange);
+    onStateChange();
+  });
 }
 
 export function applySwUpdate() {
