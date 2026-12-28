@@ -37,11 +37,12 @@ R uses the same routes, session, and deployment in a browser and an installed wi
 - **Install & Web Push UX:**
   - Android / desktop Chrome & Edge: captures `beforeinstallprompt` and offers an Install button on Home and You.
   - iOS Safari: detects non-standalone iOS browsers and shows a guided "Add to Home Screen" sheet (required on iOS 16.4+ for fullscreen standalone mode and Web Push).
-  - Web Push subscription is always triggered by an explicit user tap in You → Notifications.
+  - In Settings → Notifications, choose **Enable push notifications** and grant browser permission. **Send test notification** sends a real Web Push to this browser only. A successful send means the push service accepted it. Tapping the notification opens Settings.
+  - Notifications use R’s app icon and monochrome badge. Replacing a grouped notification requests another alert. The browser and operating system control sound, including silent mode and Do Not Disturb.
 
 ## Running & deploying on Vercel
 
 1. Copy `apps/web/.env.example` to `apps/web/.env.local` and set `NEXT_PUBLIC_CONVEX_URL`, `NEXT_PUBLIC_CONVEX_SITE_URL`, and `NEXT_PUBLIC_VAPID_PUBLIC_KEY`.
 2. In `packages/backend`, set `SITE_URL` (your production web URL, e.g. `https://r.example.com`) and the VAPID env vars (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`).
-3. On Vercel, set the project Root Directory to `apps/web` (or deploy from the monorepo with pnpm workspace detection). Vercel provides HTTPS and App Router routing automatically—no custom SPA rewrites are needed.
+3. On Vercel, set the project Root Directory to `apps/web` (or deploy from the monorepo with pnpm workspace detection). Set `NEXT_PUBLIC_VAPID_PUBLIC_KEY` to the Convex public key before deploying. Next.js embeds it at build time. Keep the private key only in Convex. Vercel provides HTTPS and App Router routing automatically—no custom SPA rewrites are needed.
 4. For testing camera/mic or Service Workers on a physical phone over LAN during local dev, run `pnpm --filter @r/web dev -- --experimental-https` or expose port 3000 via an HTTPS tunnel.

@@ -100,3 +100,15 @@ export async function publicProfile(ctx: Ctx, p: Doc<"profiles">) {
 }
 
 export type PublicProfile = Awaited<ReturnType<typeof publicProfile>>;
+
+// Only forward encrypted payloads to browser push services. Endpoints come from clients.
+export function isPushEndpoint(endpoint: string) {
+  const host = /^https:\/\/([a-z0-9.-]+)\/\S+$/.exec(endpoint)?.[1];
+  if (!host) return false;
+  return (
+    host === "fcm.googleapis.com" ||
+    host.endsWith(".push.services.mozilla.com") ||
+    host.endsWith(".push.apple.com") ||
+    host.endsWith(".notify.windows.com")
+  );
+}

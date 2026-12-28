@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery, mutation } from "./_generated/server";
-import { requireProfile } from "./lib";
+import { fail, isPushEndpoint, requireProfile } from "./lib";
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 
@@ -57,6 +57,7 @@ export const registerWebPushSubscription = mutation({
   },
   handler: async (ctx, { endpoint, p256dh, auth, userAgent }) => {
     const me = await requireProfile(ctx);
+    if (!isPushEndpoint(endpoint)) fail("This browser’s push service isn’t supported.");
     const existing = await ctx.db
       .query("webPushSubscriptions")
       .withIndex("by_endpoint", (q) => q.eq("endpoint", endpoint))
@@ -79,6 +80,19 @@ export const registerWebPushSubscription = mutation({
         updatedAt: Date.now(),
       });
     }
+  },
+});
+
+export const myWebPushSubscription = internalQuery({
+  args: { endpoint: v.string() },
+  handler: async (ctx, { endpoint }) => {
+    const me = await requireProfile(ctx);
+    const sub = await ctx.db
+      .query("webPushSubscriptions")
+      .withIndex("by_endpoint", (q) => q.eq("endpoint", endpoint))
+      .unique();
+    if (!sub || sub.userId !== me._id) return null;
+    return { id: sub._id, endpoint, p256dh: sub.p256dh, auth: sub.auth };
   },
 });
 

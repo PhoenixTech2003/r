@@ -151,6 +151,8 @@ function resolveNotificationUrl(data) {
   }
 
   switch (data.type) {
+    case "test":
+      return "/you";
     case "friendRequest":
       return "/alerts";
     case "friendAccepted":
@@ -199,6 +201,8 @@ self.addEventListener("push", (event) => {
 
   if (tag) {
     options.tag = tag;
+    // Alert again for replacements and let the device choose its normal sound.
+    options.renotify = true;
   }
 
   event.waitUntil(self.registration.showNotification(title, options));

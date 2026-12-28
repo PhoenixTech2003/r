@@ -79,6 +79,24 @@ test.describe("PWA manifest, icons, service worker, headers, and iOS meta", () =
     await expect(page.getByText(/You’re offline/i)).toBeHidden();
   });
 
+  test("sends a test notification to the active browser subscription", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "iOS requires an installed app for Web Push");
+    const state = createDefaultMockState();
+    await attachMockBackend(page, state);
+    const endpoint = "https://fcm.googleapis.com/fcm/send/test-device";
+    await page.addInitScript((endpoint) => {
+      Object.defineProperty(Notification, "permission", { get: () => "granted" });
+      Notification.requestPermission = async () => "granted";
+      Object.defineProperty(PushManager.prototype, "getSubscription", {
+        value: async () => ({ endpoint, getKey: () => new ArrayBuffer(16) }),
+      });
+    }, endpoint);
+    await page.goto("/you", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Send test notification" }).click();
+    await expect(page.getByText(/Test sent/)).toBeVisible();
+    expect(state.testPushEndpoint).toBe(endpoint);
+  });
+
   test("offline fallback page (/offline.html) renders cleanly without external dependencies", async ({ page }) => {
     await page.goto("/offline.html");
     await expect(page.getByRole("button", { name: /Try again/i })).toBeVisible();

@@ -32,6 +32,7 @@ export type MockUserProfile = {
 };
 
 export type MockState = {
+  testPushEndpoint?: string;
   authenticated: boolean;
   profile: MockUserProfile | null;
   friends: Array<{
@@ -588,6 +589,12 @@ export async function attachMockBackend(page: Page, state: MockState) {
       if (msg.type === "Action") {
         const requestId = Number(msg.requestId);
         const udfPath = String(msg.udfPath);
+        if (udfPath === "webPush:sendTestNotification") {
+          const [args] = msg.args as Array<{ endpoint: string }>;
+          state.testPushEndpoint = args?.endpoint;
+          ws.send(JSON.stringify({ type: "ActionResponse", requestId, success: true, result: "sent", logLines: [] }));
+          return;
+        }
         if (udfPath === "agora:token") {
           // Return a graceful failure in E2E so we verify the call recovery UI without hitting real Agora servers
           ws.send(

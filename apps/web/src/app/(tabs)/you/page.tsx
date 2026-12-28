@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { AvatarPicker } from "@/components/AvatarPicker";
@@ -46,11 +46,13 @@ export default function YouPage() {
   const update = useMutation(api.profiles.update);
   const uploadUrl = useMutation(api.profiles.generateAvatarUploadUrl);
   const registerWebPush = useMutation(api.notify.registerWebPushSubscription);
+  const sendTestNotification = useAction(api.webPush.sendTestNotification);
   const unregisterWebPush = useMutation(api.notify.unregisterWebPushSubscription);
 
   const [savingPhoto, setSavingPhoto] = useState(false);
   const [pushState, setPushState] = useState<PushSupportState | "loading">("loading");
-  const [pushBusy, setPushBusy] = useState(false);
+  const [pushBusy, setPushBusy] = useState<"enable" | "disable" | "test" | null>(null);
+  const [testSent, setTestSent] = useState(false);
   const [iosGuideOpen, setIosGuideOpen] = useState(false);
   const { standalone, iosNeedsInstall, deferred } = useClientInstallState();
 
@@ -111,7 +113,7 @@ export default function YouPage() {
   };
 
   const handleEnablePush = async () => {
-    setPushBusy(true);
+    setPushBusy("enable");
     try {
       const sub = await subscribeToWebPush();
       await registerWebPush(sub);
@@ -120,12 +122,39 @@ export default function YouPage() {
       showError("Couldn't enable notifications", e);
       await refreshPushState();
     } finally {
-      setPushBusy(false);
+      setPushBusy(null);
+    }
+  };
+
+  const handleTestPush = async () => {
+    setPushBusy("test");
+    setTestSent(false);
+    try {
+      const { state, subscription } = await getPushSupportState();
+      if (!subscription) {
+        setPushState(state);
+        return;
+      }
+      const result = await sendTestNotification({ endpoint: subscription.endpoint });
+      if (result === "sent") {
+        setTestSent(true);
+      } else if (result === "expired") {
+        await subscription.unsubscribe();
+        await refreshPushState();
+        showDialog("Notifications need to be enabled again", "Enable push notifications on this device and try again.");
+      } else {
+        showDialog("Couldn’t send the test notification", "Please try again in a moment.");
+      }
+    } catch (e) {
+      showError("Couldn’t send the test notification", e);
+    } finally {
+      setPushBusy(null);
     }
   };
 
   const handleDisablePush = async () => {
-    setPushBusy(true);
+    setPushBusy("disable");
+    setTestSent(false);
     try {
       const endpoint = await unsubscribeFromWebPush();
       if (endpoint) {
@@ -135,7 +164,7 @@ export default function YouPage() {
     } catch (e) {
       showError("Couldn't disable notifications", e);
     } finally {
-      setPushBusy(false);
+      setPushBusy(null);
     }
   };
 
@@ -225,7 +254,7 @@ export default function YouPage() {
                 <Button
                   small
                   title="Enable push notifications"
-                  loading={pushBusy}
+                  loading={pushBusy === "enable"}
                   onPress={() => void handleEnablePush()}
                   className="self-start"
                 />
@@ -233,15 +262,32 @@ export default function YouPage() {
             ) : pushState === "subscribed" ? (
               <div className="flex flex-col gap-2 rounded-2xl p-3.5" style={{ backgroundColor: c.surface }}>
                 <Text variant="smallStrong">Push notifications are enabled on this device</Text>
-                <Button
-                  small
-                  kind="outline"
-                  title="Disable on this device"
-                  loading={pushBusy}
-                  onPress={() => void handleDisablePush()}
-                  className="self-start"
-                  style={{ borderColor: c.rule }}
-                />
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    small
+                    icon="bell"
+                    title="Send test notification"
+                    loading={pushBusy === "test"}
+                    disabled={pushBusy !== null}
+                    onPress={() => void handleTestPush()}
+                  />
+                  <Button
+                    small
+                    kind="outline"
+                    title="Disable on this device"
+                    loading={pushBusy === "disable"}
+                    disabled={pushBusy !== null}
+                    onPress={() => void handleDisablePush()}
+                    style={{ borderColor: c.rule }}
+                  />
+                </div>
+                {testSent ? (
+                  <div role="status">
+                    <Text variant="small" soft>
+                      Test sent. Check your notifications. Sound follows your device settings.
+                    </Text>
+                  </div>
+                ) : null}
               </div>
             ) : pushState === "denied" ? (
               <div className="flex flex-col gap-1 rounded-2xl p-3.5" style={{ backgroundColor: c.surface }}>
