@@ -26,6 +26,10 @@ const IOS_SPLASH_SPECS = [
   { file: "1320x2868", w: 440, h: 956, r: 3 },
   { file: "750x1334", w: 375, h: 667, r: 2 },
   { file: "1640x2360", w: 820, h: 1180, r: 2 },
+  { file: "1284x2778", w: 428, h: 926, r: 3 },
+  { file: "1125x2436", w: 375, h: 812, r: 3 },
+  { file: "828x1792", w: 414, h: 896, r: 2 },
+  { file: "1668x2388", w: 834, h: 1194, r: 2 },
 ] as const;
 
 const appleStartupImages = IOS_SPLASH_SPECS.flatMap(({ file, w, h, r }) => [
@@ -72,7 +76,6 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
   viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#FBEDEC" },
@@ -81,7 +84,7 @@ export const viewport: Viewport = {
 };
 
 // Runs synchronously before React hydrates to prevent light/dark flash on launch.
-const THEME_INIT_SCRIPT = `(function(){try{var a=localStorage.getItem("r_appearance");var d=a==="dark"||(a!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";document.documentElement.style.backgroundColor=d?"#1E0D16":"#FBEDEC";}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var a=localStorage.getItem("r_appearance");var d=a==="dark"||(a!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var t=d?"dark":"light";var bg=d?"#1E0D16":"#FBEDEC";var r=document.documentElement;r.dataset.theme=t;r.style.colorScheme=t;r.style.backgroundColor=bg;var ms=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<ms.length;i++){ms[i].setAttribute("content",bg);}}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

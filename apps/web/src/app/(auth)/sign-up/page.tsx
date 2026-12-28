@@ -62,7 +62,7 @@ export default function SignUpPage() {
           value={email}
           onChangeText={setEmail}
           autoComplete="email"
-          inputProps={{ autoCapitalize: "none", spellCheck: false }}
+          inputProps={{ name: "email", inputMode: "email", autoCapitalize: "none", spellCheck: false }}
         />
         <Field
           label="Password"
@@ -70,6 +70,7 @@ export default function SignUpPage() {
           onChangeText={setPassword}
           secureTextEntry
           autoComplete="new-password"
+          inputProps={{ name: "new-password" }}
           helper="At least 8 characters"
           error={error}
         />
@@ -80,6 +81,7 @@ export default function SignUpPage() {
           onBlur={() => setConfirmTouched(true)}
           secureTextEntry
           autoComplete="new-password"
+          inputProps={{ name: "confirm-password" }}
           error={mismatch ? "Passwords don’t match." : null}
           helper={confirm && confirm === password ? "Passwords match." : undefined}
         />
