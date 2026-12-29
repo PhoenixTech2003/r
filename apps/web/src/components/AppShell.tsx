@@ -35,7 +35,7 @@ function UnconfiguredNotice() {
   return (
     <Screen className="justify-center">
       <div className="flex flex-col gap-3 rounded-[28px] p-6" style={{ backgroundColor: c.card }}>
-        <Text variant="title">Backend not configured</Text>
+        <Text variant="title" as="h1">Backend not configured</Text>
         <Text soft>
           Set <code>NEXT_PUBLIC_CONVEX_URL</code> and <code>NEXT_PUBLIC_CONVEX_SITE_URL</code> in{" "}
           <code>apps/web/.env.local</code> (or your Vercel project settings) to connect R to Convex.

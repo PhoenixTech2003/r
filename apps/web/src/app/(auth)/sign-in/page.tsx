@@ -44,7 +44,7 @@ export default function SignInPage() {
           value={email}
           onChangeText={setEmail}
           autoComplete="email"
-          inputProps={{ autoCapitalize: "none", spellCheck: false }}
+          inputProps={{ name: "email", inputMode: "email", autoCapitalize: "none", spellCheck: false }}
         />
         <Field
           label="Password"
@@ -52,6 +52,7 @@ export default function SignInPage() {
           onChangeText={setPassword}
           secureTextEntry
           autoComplete="current-password"
+          inputProps={{ name: "password" }}
           error={error}
         />
         <div className="mt-auto flex flex-col gap-3 pt-2">

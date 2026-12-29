@@ -544,7 +544,7 @@ export async function attachMockBackend(page: Page, state: MockState) {
     }
   }
 
-  await page.routeWebSocket(/e2e-mock\.convex\.cloud\/api\/.*\/sync/, (ws) => {
+  await page.routeWebSocket(/\.convex\.cloud\/api\/.*\/sync/, (ws) => {
     const sock = {
       ws,
       queries: new Map<number, { udfPath: string; args: Record<string, unknown> }>(),

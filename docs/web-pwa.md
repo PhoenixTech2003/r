@@ -28,17 +28,34 @@ R uses the same routes, session, and deployment in a browser and an installed wi
 
 ## PWA & iOS Safari setup
 
-- **Manifest & icons:** `public/manifest.webmanifest`, standard & maskable PNG icons (`public/icons/icon-{192,512}.png`, `icon-maskable-{192,512}.png`, `apple-touch-icon.png`, `badge-96.png`), and 14 light/dark `apple-touch-startup-image` splash PNGs in `public/splash/`.
-- **Service Worker (`public/sw.js`):**
+- **Manifest, icons & Richer Install UI:**
+  - `public/manifest.webmanifest` declares `lang: "en"`, `dir: "ltr"`, `prefer_related_applications: false`, `launch_handler: { client_mode: ["focus-existing", "auto"] }` (reusing an open window on launch), app `shortcuts`, and Richer Install UI `screenshots` (`/screenshots/mobile-welcome.png` narrow and `/screenshots/desktop-room.png` wide).
+  - Standard & maskable PNG icons (`public/icons/icon-{192,512}.png`, `icon-maskable-{192,512}.png`, `apple-touch-icon.png`, `badge-96.png`) and **22 light/dark `apple-touch-startup-image` splash PNGs** in `public/splash/` covering 11 iPhone and iPad viewport sizes (including `1284x2778`, `1125x2436`, `828x1792`, and `1668x2388`).
+- **Viewport, theme & native-feeling ergonomics:**
+  - `src/app/layout.tsx` sets `viewport-fit=cover` without `maximumScale: 1`, allowing pinch-to-zoom for WCAG 1.4.4 compliance.
+  - `src/theme/ThemeProvider.tsx` (`ThemeProvider` and `RoomTheme`) updates all `<meta name="theme-color">` tags in place and syncs `color-scheme` on `<html>` across Light (`#FBEDEC`), Dark (`#1E0D16`), and always-dark `/room/[id]` transitions without conflicting media queries or React head mutations.
+  - Native-like touch/focus ergonomics: `.pwa-no-callout` / `select-none` on `Navigation` and `SwipeDeck`, `:focus-visible` outlines in `globals.css`, and explicit `name` + `inputMode` attributes on `/sign-in` and `/sign-up` inputs for password managers and mobile keyboards.
+- **Service Worker (`public/sw.js`) & update lifecycle (`src/lib/pwa.ts`):**
   - Served with `Cache-Control: no-cache, no-store, must-revalidate` via `next.config.ts` so iOS Safari and desktop browsers always check for updates.
-  - Precaches `/offline.html` and core icons, uses network-first for navigations with offline fallback, stale-while-revalidate for static assets, and never intercepts `/api/`, Convex, or Agora traffic.
-  - Controlled update flow: waits for user confirmation via `UpdateBanner` (suppressed while inside `/room/*`), sending `{ type: "SKIP_WAITING" }` before reloading.
-  - Handles `push` and `notificationclick` events to route users directly to `/alerts`, `/friend/[id]`, or `/room/[id]`.
-- **Install & Web Push UX:**
+  - **Dev-mode opt-out:** `registerServiceWorker` skips registering `/sw.js` in `NODE_ENV === "development"` (unless `NEXT_PUBLIC_ENABLE_DEV_SW=1` is set) so local hot-reload stays clean, while registering normally in production builds (`next start` / Vercel / Playwright E2E).
+  - **Versioned, bounded caches:**
+    - `r-precache-v2`: resiliently precaches `/offline.html`, `/manifest.webmanifest`, `/favicon.png`, standard + maskable icons, `apple-touch-icon.png`, and `badge-96.png`.
+    - `r-static-v2`: cache-first for `/_next/static/*` (bounded to 120 entries).
+    - `r-assets-v2`: stale-while-revalidate for static assets (bounded to 60 entries).
+  - **Navigation & bypass rules:** network-first for navigations with an 8-second timeout and `/offline.html` fallback; always bypasses `/api/`, Convex, Agora, and Next.js RSC requests (`RSC: 1` / `_rsc`).
+  - **Controlled updates:** `swStore.getServerSnapshot` returns a cached constant for hydration-safe `useSyncExternalStore`, and `checkForSwUpdate()` awaits any `reg.installing` worker state transition instead of racing. Updates wait for user confirmation via `UpdateBanner` (suppressed inside `/room/*`), sending `{ type: "SKIP_WAITING" }` before reloading.
+- **Web Push & App Badging:**
+  - Handles `push` (including best-effort `setAppBadge()`), `notificationclick` (routing directly to `/alerts`, `/friend/[id]`, or `/room/[id]`), and `pushsubscriptionchange` (notifying open clients via `PUSH_SUBSCRIPTION_CHANGED`, synced back to Convex in `SignedInServices.tsx`).
+  - `setAppBadge` / `clearAppBadge` in `src/lib/pwa.ts` sync the OS app icon badge with unread `alertCount` in `Navigation.tsx`.
+  - Signing out on `/you` unsubscribes Web Push (`unsubscribeFromWebPush` + `unregisterWebPush`) and clears the app badge before calling `authClient.signOut()`.
+- **Install UX:**
   - Android / desktop Chrome & Edge: captures `beforeinstallprompt` and offers an Install button on Home and You.
   - iOS Safari: detects non-standalone iOS browsers and shows a guided "Add to Home Screen" sheet (required on iOS 16.4+ for fullscreen standalone mode and Web Push).
-  - In Settings → Notifications, choose **Enable push notifications** and grant browser permission. **Send test notification** sends a real Web Push to this browser only. A successful send means the push service accepted it. Tapping the notification opens Settings.
-  - Notifications use R’s app icon and monochrome badge. Replacing a grouped notification requests another alert. The browser and operating system control sound, including silent mode and Do Not Disturb.
+  - In Settings → Notifications, choose **Enable push notifications** and grant browser permission (always triggered by an explicit user tap). **Send test notification** sends a real Web Push to this browser only. A successful send means the push service accepted it. Tapping the notification opens Settings.
+  - Notifications use R’s app icon and monochrome badge. Replacing a grouped notification requests another alert (`renotify: true`). The browser and operating system control sound, including silent mode and Do Not Disturb.
+- **Security & static asset headers (`next.config.ts`):**
+  - Pages send `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy` (including `frame-ancestors 'none'`), and `Permissions-Policy` allowing `camera=(self)` and `microphone=(self)`.
+  - Static PWA imagery under `/icons/*`, `/splash/*`, and `/screenshots/*` is served with long-lived `Cache-Control` headers.
 
 ## Running & deploying on Vercel
 

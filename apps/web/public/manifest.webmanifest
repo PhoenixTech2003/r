@@ -2,12 +2,18 @@
   "name": "R",
   "short_name": "R",
   "description": "R is a gaming platform for couples and groups. Play relationship cards or solve a photo puzzle together over video.",
+  "lang": "en",
+  "dir": "ltr",
   "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait-primary",
+  "prefer_related_applications": false,
+  "launch_handler": {
+    "client_mode": ["focus-existing", "auto"]
+  },
   "background_color": "#FBEDEC",
   "theme_color": "#FBEDEC",
   "categories": ["games", "social", "lifestyle", "entertainment"],
@@ -35,6 +41,22 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/mobile-welcome.png",
+      "sizes": "540x960",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Questions that bring you closer on mobile"
+    },
+    {
+      "src": "/screenshots/desktop-room.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Live video rooms and question decks on desktop"
     }
   ],
   "shortcuts": [

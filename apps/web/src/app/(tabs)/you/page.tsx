@@ -13,6 +13,7 @@ import { authClient } from "@/lib/auth-client";
 import {
   applySwUpdate,
   checkForSwUpdate,
+  clearAppBadge,
   getPushSupportState,
   installPromptStore,
   isIosSafariNeedingInstall,
@@ -53,6 +54,7 @@ export default function YouPage() {
   const [pushState, setPushState] = useState<PushSupportState | "loading">("loading");
   const [pushBusy, setPushBusy] = useState<"enable" | "disable" | "test" | null>(null);
   const [testSent, setTestSent] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [iosGuideOpen, setIosGuideOpen] = useState(false);
   const { standalone, iosNeedsInstall, deferred } = useClientInstallState();
 
@@ -165,6 +167,25 @@ export default function YouPage() {
       showError("Couldn't disable notifications", e);
     } finally {
       setPushBusy(null);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      const endpoint = await unsubscribeFromWebPush();
+      if (endpoint) {
+        await unregisterWebPush({ endpoint });
+      }
+    } catch {
+      // Best-effort push cleanup; always proceed with sign-out.
+    } finally {
+      clearAppBadge();
+      try {
+        await authClient.signOut();
+      } finally {
+        setSigningOut(false);
+      }
     }
   };
 
@@ -373,7 +394,9 @@ export default function YouPage() {
           <Button
             title="Sign out"
             kind="outline"
-            onPress={() => void authClient.signOut()}
+            loading={signingOut}
+            disabled={signingOut}
+            onPress={() => void handleSignOut()}
             style={{ borderColor: c.rule }}
           />
         </div>
