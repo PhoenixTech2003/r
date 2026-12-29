@@ -6,8 +6,10 @@ The web app lives in `apps/web` as a standalone **Next.js (App Router)** Progres
 
 - **Same-origin auth proxy:** `src/app/api/auth/[...all]/route.ts` uses `convexBetterAuthNextJs` from `@convex-dev/better-auth/nextjs` to proxy Better Auth requests through Next.js on the same origin as the PWA. Session cookies stay first-party, avoiding iOS Safari ITP cookie issues in standalone mode.
 - **Presence:** Uses `@convex-dev/presence/react` (browser `visibilitychange` + `beforeunload` heartbeats) for both global `"app"` online status and per-room presence.
-- **Video calls:** `src/hooks/useAgoraCall.ts` and `src/components/room/VideoTiles.tsx` use `agora-rtc-sdk-ng` (dynamically imported client-side) with the exact same Convex token action (`convex/agora.ts`).
-  - Handles browser camera/microphone permission recovery, `AgoraRTC.onAutoplayFailed` audio unlock banner, multi-camera flip (`getCameras()` + `setDevice`), token renewal, and iOS Safari background/app-switch track recovery on `visibilitychange`.
+- **Video calls:** `src/hooks/useAgoraCall.ts`, `src/lib/callSession.ts`, and `src/components/room/VideoTiles.tsx` use `agora-rtc-sdk-ng` (dynamically imported client-side) with the exact same Convex token action (`convex/agora.ts`).
+  - Handles browser camera/microphone permission recovery, `AgoraRTC.onAutoplayFailed` and `audio-context-state-changed` audio unlock/resume, multi-camera flip (`getCameras()` + `setDevice`), and token renewal.
+  - Syncs `navigator.mediaSession` while a call is active (metadata, `playing` state, mic/camera active indicators, and `togglemicrophone` / `togglecamera` controls on supporting browsers) to improve Android Chrome background audio continuity.
+  - Pauses local camera capture (`setEnabled(false)`) when a mobile/touch PWA moves to the background and restores or re-acquires local tracks, replays stalled remote audio, and automatically rejoins if Agora disconnected while suspended (`visibilitychange`, `pageshow`, and `online`). Note that iOS standalone PWAs still suspend WebKit in the background at the OS level, so on iOS this provides fast foreground recovery rather than continuous background audio.
 - **Screen Wake Lock:** `src/hooks/useWakeLock.ts` acquires a screen wake lock while in a room lobby or live game and re-acquires it when returning to the tab.
 - **Web UX adaptations:**
   - Day / month / year select date picker (`src/components/DateField.tsx`) storing midnight UTC timestamps.
