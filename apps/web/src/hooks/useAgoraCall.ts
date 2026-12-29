@@ -12,6 +12,17 @@ import { createSpeakerTracker, SPEAKER_INTERVAL_MS } from "@r/shared";
 import { useAction } from "convex/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type Id } from "@/lib/api";
+import {
+  clearCallMediaSession,
+  createCallLifecycleController,
+  isMobileDevice,
+  syncCallMediaSession,
+} from "@/lib/callSession";
+
+export type CallOptions = {
+  /** Shown in OS media / lock-screen controls while the call is active. */
+  title?: string;
+};
 
 export type RemoteTrackEntry = {
   videoTrack?: IRemoteVideoTrack;
@@ -72,18 +83,24 @@ function friendlyMediaError(err: unknown): string {
 
 /**
  * Joins the room's Agora channel via `agora-rtc-sdk-ng` while `enabled` is true.
- * Handles token renewal, audio autoplay unlock, camera switching, and iOS Safari
- * background/app-switch track recovery.
+ * Handles token renewal, audio autoplay & AudioContext interruption recovery,
+ * MediaSession integration, mobile background camera pausing, camera switching,
+ * and foreground track/connection recovery.
  */
-export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
+export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean, options?: CallOptions): CallState {
+  const title = options?.title;
   const getToken = useAction(api.agora.token);
   const clientRef = useRef<IAgoraRTCClient | null>(null);
+  const agoraModuleRef = useRef<typeof import("agora-rtc-sdk-ng").default | null>(null);
+  const lifecycleRef = useRef<ReturnType<typeof createCallLifecycleController> | null>(null);
   const micTrackRef = useRef<IMicrophoneAudioTrack | null>(null);
   const camTrackRef = useRef<ICameraVideoTrack | null>(null);
   const camerasRef = useRef<MediaDeviceInfo[]>([]);
   const cameraIndexRef = useRef(0);
   const micOnRef = useRef(true);
   const camOnRef = useRef(true);
+  const statusRef = useRef<CallState["status"]>("idle");
+  const autoReconnectRef = useRef(false);
 
   const [status, setStatus] = useState<CallState["status"]>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -99,7 +116,10 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  const retry = useCallback(() => {
+    autoReconnectRef.current = false;
+    setAttempt((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     micOnRef.current = micOn;
@@ -108,6 +128,10 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
   useEffect(() => {
     camOnRef.current = camOn;
   }, [camOn]);
+
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -127,74 +151,154 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
       setLocalVideoTrack(null);
     };
 
-    const handleVisibilityRecovery = async () => {
-      if (cancelled || document.visibilityState !== "visible") return;
-      const client = clientRef.current;
-      const AgoraRTC = agoraModule;
-      if (!client || !AgoraRTC || client.connectionState !== "CONNECTED") return;
-
-      const micTrack = micTrackRef.current;
-      const camTrack = camTrackRef.current;
-      const micDead = micTrack ? micTrack.getMediaStreamTrack().readyState === "ended" : false;
-      const camDead = camTrack ? camTrack.getMediaStreamTrack().readyState === "ended" : false;
-
-      if (!micDead && !camDead) return;
-
-      // iOS Safari can end camera/mic tracks when backgrounded or locked; re-acquire cleanly.
-      setStatus("reconnecting");
-      try {
-        if (micDead && micTrack) {
-          await client.unpublish(micTrack).catch(() => {});
-          micTrack.close();
-          const freshMic = await AgoraRTC.createMicrophoneAudioTrack();
-          await freshMic.setMuted(!micOnRef.current);
-          if (cancelled) {
-            freshMic.close();
-            return;
-          }
-          micTrackRef.current = freshMic;
-          await client.publish(freshMic);
-        }
-        if (camDead && camTrack) {
-          await client.unpublish(camTrack).catch(() => {});
-          camTrack.close();
-          const freshCam = await AgoraRTC.createCameraVideoTrack({
-            facingMode: "user",
+    const createFreshCam = async (AgoraRTC: typeof import("agora-rtc-sdk-ng").default) => {
+      const activeCamera = camerasRef.current[cameraIndexRef.current];
+      if (activeCamera?.deviceId) {
+        try {
+          return await AgoraRTC.createCameraVideoTrack({
+            cameraId: activeCamera.deviceId,
             encoderConfig: "480p_1",
           });
-          await freshCam.setMuted(!camOnRef.current);
-          if (cancelled) {
-            freshCam.close();
-            return;
-          }
-          camTrackRef.current = freshCam;
-          setLocalVideoTrack(freshCam);
-          await client.publish(freshCam);
+        } catch {
+          // Device ID can rotate after mobile sleep/background; fall back to default front camera.
         }
-        if (!cancelled) setStatus("connected");
-      } catch (e) {
-        if (!cancelled) {
-          setStatus("error");
-          setError(friendlyMediaError(e));
-        }
+      }
+      return AgoraRTC.createCameraVideoTrack({ facingMode: "user", encoderConfig: "480p_1" });
+    };
+
+    const attachTrackEnded = (track: IMicrophoneAudioTrack | ICameraVideoTrack, kind: "audio" | "video") => {
+      track.on("track-ended", () => {
+        lifecycle.onTrackEnded(kind);
+      });
+    };
+
+    const recreateMicTrack = async () => {
+      const client = clientRef.current;
+      const AgoraRTC = agoraModule;
+      if (!client || !AgoraRTC) return;
+      const prev = micTrackRef.current;
+      if (prev) {
+        await client.unpublish(prev).catch(() => {});
+        prev.close();
+        micTrackRef.current = null;
+      }
+      const freshMic = await AgoraRTC.createMicrophoneAudioTrack();
+      await freshMic.setMuted(!micOnRef.current);
+      if (cancelled) {
+        freshMic.close();
+        return;
+      }
+      attachTrackEnded(freshMic, "audio");
+      micTrackRef.current = freshMic;
+      await client.publish(freshMic);
+    };
+
+    const recreateCamTrack = async () => {
+      const client = clientRef.current;
+      const AgoraRTC = agoraModule;
+      if (!client || !AgoraRTC) return;
+      const prev = camTrackRef.current;
+      if (prev) {
+        await client.unpublish(prev).catch(() => {});
+        prev.close();
+        camTrackRef.current = null;
+      }
+      const freshCam = await createFreshCam(AgoraRTC);
+      if (cancelled) {
+        freshCam.close();
+        return;
+      }
+      attachTrackEnded(freshCam, "video");
+      camTrackRef.current = freshCam;
+      if (!camOnRef.current) {
+        await freshCam.setEnabled(false).catch(() => {});
+        setLocalVideoTrack(null);
+        return;
+      }
+      setLocalVideoTrack(freshCam);
+      await client.publish(freshCam);
+    };
+
+    const lifecycle = createCallLifecycleController({
+      isMobile: () => isMobileDevice(),
+      isCancelled: () => cancelled,
+      isVisible: () => document.visibilityState === "visible",
+      isOnline: () => (typeof navigator === "undefined" ? true : navigator.onLine !== false),
+      getConnectionState: () => clientRef.current?.connectionState ?? null,
+      isMicWanted: () => micOnRef.current,
+      isCamWanted: () => camOnRef.current,
+      getMicTrack: () => micTrackRef.current,
+      getCamTrack: () => camTrackRef.current,
+      getRemoteAudioTracks: () =>
+        (clientRef.current?.remoteUsers ?? [])
+          .filter((user) => user.hasAudio && Boolean(user.audioTrack))
+          .map((user) => user.audioTrack!),
+      resumeAudioContext: () => {
+        agoraModule?.resumeAudioContext();
+      },
+      onStatusChange: (nextStatus) => setStatus(nextStatus),
+      onAudioInterruptedChange: (blocked) => setAutoplayBlocked(blocked),
+      onCameraPausedForBackground: (paused) => {
+        setLocalVideoTrack(paused ? null : camTrackRef.current);
+      },
+      recreateMicTrack,
+      recreateCamTrack,
+      triggerFullReconnect: () => {
+        autoReconnectRef.current = true;
+        setStatus("reconnecting");
+        setAttempt((n) => n + 1);
+      },
+      onRecoveryError: (e) => {
+        setStatus("error");
+        setError(friendlyMediaError(e));
+      },
+    });
+    lifecycleRef.current = lifecycle;
+
+    const onAudioContextStateChanged = (currState: string) => {
+      lifecycle.onAudioContextStateChanged(currState);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        lifecycle.onHidden();
+      } else {
+        void lifecycle.recoverForeground();
       }
     };
 
+    const handlePageShow = () => {
+      if (document.visibilityState === "visible") {
+        void lifecycle.recoverForeground();
+      }
+    };
+
+    const handleOnline = () => {
+      lifecycle.onOnline();
+    };
+
     const start = async () => {
+      const preservePrefs = autoReconnectRef.current;
+      autoReconnectRef.current = false;
+      const wantMic = preservePrefs ? micOnRef.current : true;
+      const wantCam = preservePrefs ? camOnRef.current : true;
+
       try {
-        setStatus("connecting");
+        setStatus(preservePrefs ? "reconnecting" : "connecting");
         setError(null);
         setAutoplayBlocked(false);
 
         const mod = await import("agora-rtc-sdk-ng");
         const AgoraRTC = mod.default;
         agoraModule = AgoraRTC;
+        agoraModuleRef.current = AgoraRTC;
         if (cancelled) return;
 
         AgoraRTC.setLogLevel(3); // warnings + errors only
         AgoraRTC.onAutoplayFailed = () => {
           if (!cancelled) setAutoplayBlocked(true);
         };
+        AgoraRTC.on("audio-context-state-changed", onAudioContextStateChanged);
 
         const { appId, channel, uid, token } = await getToken({ roomId });
         if (cancelled) return;
@@ -313,10 +417,8 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
           }
         });
 
-        client.on("connection-state-change", (curState) => {
-          if (cancelled) return;
-          if (curState === "RECONNECTING") setStatus("reconnecting");
-          else if (curState === "CONNECTED") setStatus("connected");
+        client.on("connection-state-change", (curState, _revState, reason) => {
+          lifecycle.onConnectionStateChange(curState, reason);
         });
 
         client.on("token-privilege-will-expire", () => {
@@ -331,38 +433,58 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
           return;
         }
 
-        const [micTrack, camTrack] = await AgoraRTC.createMicrophoneAndCameraTracks(
-          undefined,
-          { facingMode: "user", encoderConfig: "480p_1" },
-        );
+        let micTrack: IMicrophoneAudioTrack;
+        let camTrack: ICameraVideoTrack | null = null;
+
+        if (wantCam) {
+          [micTrack, camTrack] = await AgoraRTC.createMicrophoneAndCameraTracks(
+            undefined,
+            { facingMode: "user", encoderConfig: "480p_1" },
+          );
+        } else {
+          micTrack = await AgoraRTC.createMicrophoneAudioTrack();
+        }
+
         if (cancelled) {
           micTrack.close();
-          camTrack.close();
+          camTrack?.close();
           await client.leave();
           return;
         }
 
+        if (!wantMic) {
+          await micTrack.setMuted(true);
+        }
+
+        attachTrackEnded(micTrack, "audio");
+        if (camTrack) attachTrackEnded(camTrack, "video");
+
         micTrackRef.current = micTrack;
         camTrackRef.current = camTrack;
         setLocalVideoTrack(camTrack);
-        setMicOn(true);
-        setCamOn(true);
+        setMicOn(wantMic);
+        setCamOn(wantCam);
 
         // Enumerate cameras for flip support after permission is granted.
         try {
           const cams = await AgoraRTC.getCameras();
           camerasRef.current = cams;
-          const activeLabel = camTrack.getTrackLabel();
-          const idx = cams.findIndex((d) => d.label === activeLabel);
+          const activeLabel = camTrack?.getTrackLabel();
+          const idx = activeLabel ? cams.findIndex((d) => d.label === activeLabel) : -1;
           cameraIndexRef.current = idx >= 0 ? idx : 0;
           setCanFlipCamera(cams.length > 1);
         } catch {
           setCanFlipCamera(false);
         }
 
-        await client.publish([micTrack, camTrack]);
+        await client.publish(camTrack ? [micTrack, camTrack] : [micTrack]);
         if (cancelled) return;
         setStatus("connected");
+
+        // If the mobile PWA was already hidden while connecting, immediately release camera capture.
+        if (document.visibilityState === "hidden") {
+          lifecycle.onHidden();
+        }
 
         // The client's volume-indicator only fires every two seconds. Read the
         // current tracks so joins and replacement microphones work immediately.
@@ -388,13 +510,23 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
     };
 
     void start();
-    document.addEventListener("visibilitychange", handleVisibilityRecovery);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("pageshow", handlePageShow);
+    window.addEventListener("online", handleOnline);
 
     return () => {
       cancelled = true;
       window.clearInterval(speakerInterval);
       speakers.clear();
-      document.removeEventListener("visibilitychange", handleVisibilityRecovery);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("pageshow", handlePageShow);
+      window.removeEventListener("online", handleOnline);
+      if (agoraModule) {
+        agoraModule.off("audio-context-state-changed", onAudioContextStateChanged);
+        agoraModule.onAutoplayFailed = undefined;
+      }
+      agoraModuleRef.current = null;
+      lifecycleRef.current = null;
       cleanupTracks();
       if (localClient) {
         localClient.removeAllListeners();
@@ -412,19 +544,48 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
   const toggleMic = useCallback(() => {
     const track = micTrackRef.current;
     if (!track) return retry();
-    setMicOn((on) => {
-      track.setMuted(on).catch(() => {});
-      return !on;
-    });
+    const nextOn = !micOnRef.current;
+    micOnRef.current = nextOn;
+    setMicOn(nextOn);
+    track.setMuted(!nextOn).catch(() => {});
   }, [retry]);
 
   const toggleCam = useCallback(() => {
     const track = camTrackRef.current;
-    if (!track) return retry();
-    setCamOn((on) => {
-      track.setMuted(on).catch(() => {});
-      return !on;
-    });
+    if (!track) {
+      if (statusRef.current === "connected" || statusRef.current === "reconnecting") {
+        camOnRef.current = true;
+        setCamOn(true);
+        lifecycleRef.current?.onTrackEnded("video");
+        return;
+      }
+      return retry();
+    }
+
+    const nextOn = !camOnRef.current;
+    camOnRef.current = nextOn;
+    setCamOn(nextOn);
+    lifecycleRef.current?.onUserToggledCamera(nextOn);
+
+    if (!nextOn) {
+      setLocalVideoTrack(null);
+      track.setEnabled(false).catch(() => {});
+      return;
+    }
+
+    track
+      .setEnabled(true)
+      .then(async () => {
+        if (camTrackRef.current !== track || !camOnRef.current) return;
+        const client = clientRef.current;
+        if (client && client.connectionState === "CONNECTED" && !client.localTracks.includes(track)) {
+          await client.publish(track).catch(() => {});
+        }
+        setLocalVideoTrack(track);
+      })
+      .catch(() => {
+        lifecycleRef.current?.onTrackEnded("video");
+      });
   }, [retry]);
 
   const flipCamera = useCallback(() => {
@@ -435,15 +596,42 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
     const nextCam = cams[nextIdx];
     if (!nextCam) return;
     cameraIndexRef.current = nextIdx;
-    track.setDevice(nextCam.deviceId).catch(() => {});
+    if (camOnRef.current) {
+      track.setDevice(nextCam.deviceId).catch(() => {});
+    }
   }, []);
 
   const unlockAudio = useCallback(() => {
+    agoraModuleRef.current?.resumeAudioContext();
+    const played = new Set<IRemoteAudioTrack>();
     remoteTracks.forEach((entry) => {
-      entry.audioTrack?.play();
+      if (entry.audioTrack) {
+        entry.audioTrack.play();
+        played.add(entry.audioTrack);
+      }
     });
+    for (const user of clientRef.current?.remoteUsers ?? []) {
+      if (user.hasAudio && user.audioTrack && !played.has(user.audioTrack)) {
+        user.audioTrack.play();
+      }
+    }
     setAutoplayBlocked(false);
   }, [remoteTracks]);
+
+  // Keep OS/browser MediaSession synced while the call is active so Android Chrome
+  // and desktop browsers recognize an ongoing call and expose lock-screen controls.
+  useEffect(() => {
+    const active = enabled && (status === "connected" || status === "reconnecting");
+    syncCallMediaSession({
+      active,
+      title,
+      micOn,
+      camOn,
+      handlers: { toggleMic, toggleCam },
+    });
+  }, [enabled, status, title, micOn, camOn, toggleMic, toggleCam]);
+
+  useEffect(() => () => clearCallMediaSession(), []);
 
   // Volume is still measured while muted, so a muted mic must not light up.
   const talking = useMemo(

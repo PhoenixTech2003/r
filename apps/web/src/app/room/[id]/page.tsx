@@ -281,7 +281,7 @@ function HostHandoffModal({
 
 function InRoom({ room, roomIdParam }: { room: Room; roomIdParam: string }) {
   const presenceState = usePresence(api.presence, room._id, room.me._id);
-  const call = useAgoraCall(room._id, true);
+  const call = useAgoraCall(room._id, true, { title: room.title });
   useWakeLock(true);
   const handoff = useHostWatch(room, presenceState);
   const onlineIds = useMemo(
