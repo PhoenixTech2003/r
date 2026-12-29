@@ -25,6 +25,7 @@ export const ICON_PATHS = {
   eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z",
   eyeOff: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z M3 3l18 18",
   calendar: "M4 6h16v15H4z M4 10h16 M8 3v5 M16 3v5",
+  fit: "M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5",
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

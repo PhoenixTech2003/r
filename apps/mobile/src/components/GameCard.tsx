@@ -1,4 +1,4 @@
-import { CATEGORIES, fonts, type CategoryId } from "@r/shared";
+import { CATEGORIES, fonts, gameProgress, type CategoryId } from "@r/shared";
 import { Pressable, View } from "react-native";
 import { relativeDay } from "@/lib/dates";
 import { Scene } from "./category";
@@ -8,6 +8,7 @@ export const GAME_CARD_WIDTH = 236;
 
 type Game = {
   title: string;
+  puzzle: { pieceCount: number; groupsLeft: number } | null;
   categories: CategoryId[];
   people: { _id: string; name: string; avatarUrl: string | null }[];
   questionsPlayed: number;
@@ -20,11 +21,11 @@ export function GameCard({ game, onPress }: { game: Game; onPress: () => void })
   const first = game.categories[0] ?? "fun";
   const { color, ink } = CATEGORIES[first];
   const names = game.people.map((p) => p.name);
-  const progress = game.questionLimit ? Math.min(1, game.questionsPlayed / game.questionLimit) : 0;
+  const { progress, label } = gameProgress(game);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${game.title}${names.length ? ` with ${names.join(" and ")}` : ""}, ${game.questionsPlayed} of ${game.questionLimit} questions, ${relativeDay(game.endedAt)}`}
+      accessibilityLabel={`${game.title}${names.length ? ` with ${names.join(" and ")}` : ""}, ${label}, ${relativeDay(game.endedAt)}`}
       onPress={onPress}
       style={({ pressed }) => ({
         width: GAME_CARD_WIDTH,
@@ -72,7 +73,7 @@ export function GameCard({ game, onPress }: { game: Game; onPress: () => void })
             <View style={{ height: 5, borderRadius: 3, backgroundColor: ink, opacity: 0.18 }} />
             <View style={{ position: "absolute", height: 5, borderRadius: 3, backgroundColor: ink, width: `${progress * 100}%` }} />
             <Text variant="label" color={ink} style={{ fontSize: 12 }}>
-              {game.questionsPlayed} of {game.questionLimit} questions
+              {label}
             </Text>
           </View>
         </View>

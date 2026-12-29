@@ -23,12 +23,14 @@ import {
   requireProfile,
 } from "./lib";
 import { presence } from "./presence";
+import { closePuzzle, puzzleSummary, releaseHoldIn } from "./puzzleHelpers";
 import { categoryId } from "./schema";
 
 /** A host who has been gone this long loses the deck to the next person who joined. */
 const HOST_GONE_MS = 20_000;
 
 function roomTitle(room: Doc<"rooms">, customName?: string) {
+  if (room.game === "puzzle") return "Jigsaw puzzle";
   if (room.mode === "custom") return customName ?? "Custom mix";
   const first = room.categories[0];
   return first ? CATEGORIES[first].name : "Game";
@@ -48,7 +50,14 @@ async function seatsTaken(ctx: MutationCtx, roomId: Id<"rooms">) {
   return { members, pending, taken: members.length + pending.length };
 }
 
-async function sendInvites(
+/** Something for the invite push, like "Fun, 10 questions." */
+async function describe(ctx: MutationCtx, room: Doc<"rooms">) {
+  const puzzle = await puzzleSummary(ctx, room);
+  const size = puzzle ? `${puzzle.pieceCount} pieces` : `${room.questionLimit} questions`;
+  return `${await titleFor(ctx, room)}, ${size}.`;
+}
+
+export async function sendInvites(
   ctx: MutationCtx,
   room: Doc<"rooms">,
   from: Doc<"profiles">,
@@ -75,7 +84,7 @@ async function sendInvites(
     await ctx.scheduler.runAfter(0, internal.notify.send, {
       userIds: fresh,
       title: `${from.name} invited you to play`,
-      body: `${await titleFor(ctx, room)}, ${room.questionLimit} questions.`,
+      body: await describe(ctx, room),
       data: { type: "roomInvite", roomId: room._id },
     });
   }
@@ -128,6 +137,7 @@ export const invite = mutation({
   handler: async (ctx, { roomId, userIds }) => {
     const { me, room } = await requireHost(ctx, roomId);
     if (room.status === "ended") fail("This game has ended.");
+    if (room.solo) fail("Solo puzzles are just for you.");
     await sendInvites(ctx, room, me, userIds);
   },
 });
@@ -191,6 +201,9 @@ export const get = query({
     return {
       _id: room._id,
       title: roomTitle(room, custom?.name),
+      game: room.game ?? ("deck" as const),
+      solo: room.solo ?? false,
+      puzzle: await puzzleSummary(ctx, room),
       mode: room.mode,
       categories: room.categories,
       questionLimit: room.questionLimit,
@@ -313,9 +326,15 @@ export const current = query({
     for (const m of memberships) {
       if (m.leftAt !== undefined) continue;
       const room = await ctx.db.get(m.roomId);
-      if (room && room.status !== "ended") {
+      // Solo puzzles can sit for days, so home offers those separately (`puzzles.unfinished`).
+      if (room && room.status !== "ended" && !room.solo) {
         const custom = room.customGameId ? await ctx.db.get(room.customGameId) : null;
-        return { roomId: room._id, title: roomTitle(room, custom?.name), status: room.status };
+        return {
+          roomId: room._id,
+          title: roomTitle(room, custom?.name),
+          status: room.status,
+          game: room.game ?? ("deck" as const),
+        };
       }
     }
     return null;
@@ -327,7 +346,7 @@ export const start = mutation({
   handler: async (ctx, { roomId }) => {
     const { me, room } = await requireHost(ctx, roomId);
     if (room.status !== "lobby") return;
-    await ctx.db.patch(roomId, { status: "live", startedAt: Date.now(), revealedCount: 1, currentIndex: 0 });
+    await ctx.db.patch(roomId, { status: "live", startedAt: Date.now(), revealedCount: room.game === "puzzle" ? 0 : 1, currentIndex: 0 });
     const { pending } = await seatsTaken(ctx, roomId);
     if (pending.length > 0) {
       await ctx.scheduler.runAfter(0, internal.notify.send, {
@@ -340,14 +359,20 @@ export const start = mutation({
   },
 });
 
-async function endRoom(ctx: MutationCtx, roomId: Id<"rooms">) {
+export async function endRoom(ctx: MutationCtx, roomId: Id<"rooms">) {
   await ctx.db.patch(roomId, { status: "ended", endedAt: Date.now() });
   const pending = await ctx.db
     .query("invites")
     .withIndex("by_room", (q) => q.eq("roomId", roomId).eq("status", "pending"))
     .collect();
   for (const inv of pending) await ctx.db.patch(inv._id, { status: "expired" });
+  await closePuzzle(ctx, roomId);
   await presence.removeRoom(ctx, roomId);
+}
+
+/** Stops app versions without puzzles from running the deck in a puzzle room. */
+function requireDeck(room: Doc<"rooms">) {
+  if (room.game === "puzzle") fail("This is a jigsaw puzzle. Update R to play it.");
 }
 
 /** Host moves everyone to the next card. Past the last card, the game ends. */
@@ -355,6 +380,7 @@ export const next = mutation({
   args: { roomId: v.id("rooms") },
   handler: async (ctx, { roomId }) => {
     const { room } = await requireHost(ctx, roomId);
+    requireDeck(room);
     if (room.status !== "live") return;
     const current = await ctx.db
       .query("questions")
@@ -385,6 +411,7 @@ export const goTo = mutation({
   args: { roomId: v.id("rooms"), index: v.number() },
   handler: async (ctx, { roomId, index }) => {
     const { room } = await requireHost(ctx, roomId);
+    requireDeck(room);
     if (room.status !== "live") return;
     if (index < 0 || index >= room.revealedCount) fail("You can only go back to cards you've seen.");
     await ctx.db.patch(roomId, { currentIndex: index });
@@ -404,7 +431,7 @@ async function handOver(ctx: MutationCtx, room: Doc<"rooms">, newHostId: Id<"pro
   await ctx.scheduler.runAfter(0, internal.notify.send, {
     userIds: [newHostId],
     title: "You're now the host",
-    body: `${oldHostName} left, so the deck is yours.`,
+    body: room.game === "puzzle" ? `${oldHostName} left the puzzle.` : `${oldHostName} left, so the deck is yours.`,
     data: { type: "nowHost", roomId: room._id },
   });
 }
@@ -413,6 +440,11 @@ export const leave = mutation({
   args: { roomId: v.id("rooms") },
   handler: async (ctx, { roomId }) => {
     const { me, room, membership } = await requireActiveMember(ctx, roomId);
+    if (room.game === "puzzle" && room.status === "live") {
+      await releaseHoldIn(ctx, roomId, me._id);
+      // The last person out keeps their seat, so the puzzle is still there to come back to.
+      if ((await activeMembers(ctx, roomId)).length === 1) return;
+    }
     await ctx.db.patch(membership._id, { leftAt: Date.now() });
     if (room.status === "ended") return;
     const remaining = (await activeMembers(ctx, roomId)).sort((a, b) => a.joinedAt - b.joinedAt);
@@ -447,6 +479,7 @@ export const claimHost = mutation({
     const oldHost = await ctx.db.get(room.hostId);
     const oldMembership = await getMembership(ctx, roomId, room.hostId);
     if (oldMembership && oldMembership.leftAt === undefined) {
+      await releaseHoldIn(ctx, roomId, room.hostId);
       await ctx.db.patch(oldMembership._id, { leftAt: Date.now() });
     }
     await handOver(ctx, room, nextHost.userId, oldHost?.name ?? "The host");
@@ -458,6 +491,7 @@ export const setAdultMode = mutation({
   args: { roomId: v.id("rooms"), on: v.boolean() },
   handler: async (ctx, { roomId, on }) => {
     const { room } = await requireHost(ctx, roomId);
+    requireDeck(room);
     if (room.adultMode === on || room.status === "ended") return;
     if (on) {
       for (const m of await activeMembers(ctx, roomId)) {
@@ -507,6 +541,7 @@ export const historyPage = query({
       page.push({
         roomId: room._id,
         title: roomTitle(room, custom?.name),
+        puzzle: await puzzleSummary(ctx, room),
         categories: room.categories,
         with: others.map((o) => o.name),
         people: others,
@@ -593,6 +628,7 @@ export const agoraAccess = internalQuery({
   handler: async (ctx, { roomId }) => {
     const { me, room } = await requireActiveMember(ctx, roomId);
     if (room.status === "ended") fail("This game has ended.");
+    if (room.solo) fail("Solo puzzles don't have a call.");
     return { channel: room._id as string, uid: agoraUid(me._id) };
   },
 });

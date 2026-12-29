@@ -3,7 +3,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { CategoryRow } from "@/components/category";
-import { Button, Screen, Segmented, TopBar } from "@/components/ui";
+import { GameTypePicker } from "@/components/GameTypePicker";
+import { Button, Screen, TopBar } from "@/components/ui";
 import { useColors } from "@/theme/ThemeProvider";
 
 export default function NewGame() {
@@ -14,14 +15,7 @@ export default function NewGame() {
   return (
     <Screen>
       <TopBar title="New game" onBack={() => router.back()} />
-      <Segmented
-        value="standard"
-        onChange={(v) => v === "custom" && router.replace({ pathname: "/custom-mix", params: carry })}
-        options={[
-          { value: "standard", label: "One category" },
-          { value: "custom", label: "Custom mix" },
-        ]}
-      />
+      <GameTypePicker value="standard" invite={invite} />
       <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 8 }}>
         {CATEGORY_IDS.map((id) => (
           <CategoryRow key={id} category={id} selected={picked === id} onPress={() => setPicked(id)} ringColor={c.text} bgColor={c.bg} />

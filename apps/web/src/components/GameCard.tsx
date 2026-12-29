@@ -1,12 +1,13 @@
 "use client";
 
-import { CATEGORIES, type CategoryId } from "@r/shared";
+import { CATEGORIES, gameProgress, type CategoryId } from "@r/shared";
 import { relativeDay } from "@/lib/dates";
 import { Scene } from "./category";
 import { Avatar, Text } from "./ui";
 
 type Game = {
   title: string;
+  puzzle: { pieceCount: number; groupsLeft: number } | null;
   categories: CategoryId[];
   people: { _id: string; name: string; avatarUrl: string | null }[];
   questionsPlayed: number;
@@ -19,13 +20,13 @@ export function GameCard({ game, onPress }: { game: Game; onPress: () => void })
   const first = game.categories[0] ?? "fun";
   const { color, ink } = CATEGORIES[first];
   const names = game.people.map((p) => p.name);
-  const progress = game.questionLimit ? Math.min(1, game.questionsPlayed / game.questionLimit) : 0;
+  const { progress, label } = gameProgress(game);
 
   return (
     <button
       type="button"
       onClick={onPress}
-      aria-label={`${game.title}${names.length ? ` with ${names.join(" and ")}` : ""}, ${game.questionsPlayed} of ${game.questionLimit} questions, ${relativeDay(game.endedAt)}`}
+      aria-label={`${game.title}${names.length ? ` with ${names.join(" and ")}` : ""}, ${label}, ${relativeDay(game.endedAt)}`}
       className="min-w-0 shrink-0 cursor-pointer snap-start overflow-hidden rounded-3xl text-left transition-transform active:scale-[0.98]"
       style={{ backgroundColor: color }}
     >
@@ -81,7 +82,7 @@ export function GameCard({ game, onPress }: { game: Game; onPress: () => void })
               />
             </div>
             <Text variant="label" color={ink} style={{ fontSize: 12 }}>
-              {game.questionsPlayed} of {game.questionLimit} questions
+              {label}
             </Text>
           </div>
         </div>

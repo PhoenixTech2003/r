@@ -4,7 +4,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { CategoryTile } from "@/components/category";
-import { Button, Field, Screen, Segmented, Text, Toggle, TopBar } from "@/components/ui";
+import { GameTypePicker } from "@/components/GameTypePicker";
+import { Button, Field, Screen, Text, Toggle, TopBar } from "@/components/ui";
 import { Skeleton } from "@/components/Skeleton";
 import { api } from "@/lib/api";
 import { useColors } from "@/theme/ThemeProvider";
@@ -43,14 +44,7 @@ export default function CustomMix() {
   return (
     <Screen>
       <TopBar title="New game" onBack={() => router.back()} />
-      <Segmented
-        value="custom"
-        onChange={(v) => v === "standard" && router.replace({ pathname: "/new-game", params: carry })}
-        options={[
-          { value: "standard", label: "One category" },
-          { value: "custom", label: "Custom mix" },
-        ]}
-      />
+      <GameTypePicker value="custom" invite={invite} />
       <ScrollView contentContainerStyle={{ gap: 16, paddingBottom: 8 }} keyboardShouldPersistTaps="handled">
         {saved === undefined ? (
           <View style={{ flexDirection: "row", gap: 8 }} accessibilityLabel="Loading saved mixes" accessible>

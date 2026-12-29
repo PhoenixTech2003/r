@@ -1,13 +1,15 @@
 import { usePresence } from "@convex-dev/presence/react-native";
-import { CATEGORIES, darkTheme, palette } from "@r/shared";
+import { CATEGORIES, MAX_ROOM_MEMBERS, darkTheme, palette, puzzleProgress, puzzleProgressLabel } from "@r/shared";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
+import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { QuestionCard } from "@/components/category";
+import { PuzzleTable } from "@/components/puzzle/PuzzleTable";
 import { ChatSheet } from "@/components/room/ChatSheet";
 import { DeckOverview } from "@/components/room/DeckOverview";
 import { SwipeDeck } from "@/components/room/SwipeDeck";
@@ -39,12 +41,19 @@ export default function RoomRoute() {
           <GameOver room={room} />
         ) : !room.me.isMember ? (
           <JoinPrompt room={room} />
+        ) : room.solo ? (
+          <SoloPuzzle room={room} />
         ) : (
           <InRoom room={room} />
         )}
       </SafeAreaView>
     </RoomTheme>
   );
+}
+
+/** "10 questions" or "48 pieces". */
+function gameSize(room: Room) {
+  return room.puzzle ? plural(room.puzzle.pieceCount, "piece") : plural(room.questionLimit, "question");
 }
 
 function RoomSkeleton() {
@@ -86,8 +95,14 @@ function JoinPrompt({ room }: { room: Room }) {
       </View>
       <QuestionCard
         category={first}
-        text={room.mode === "custom" ? `A mix of ${room.categories.map((k) => CATEGORIES[k].name).join(", ")}.` : CATEGORIES[first].description}
-        counter={plural(room.questionLimit, "question")}
+        text={
+          room.game === "puzzle"
+            ? "A photo in pieces, and one table to put it back together on."
+            : room.mode === "custom"
+              ? `A mix of ${room.categories.map((k) => CATEGORIES[k].name).join(", ")}.`
+              : CATEGORIES[first].description
+        }
+        counter={gameSize(room)}
         sceneHeight={96}
       />
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -172,7 +187,11 @@ function InRoom({ room }: { room: Room }) {
     <Lobby room={room} call={call} />
   ) : (
     <>
-      <Live room={room} call={call} onlineIds={onlineIds} />
+      {room.game === "puzzle" ? (
+        <LivePuzzle room={room} call={call} onlineIds={onlineIds} />
+      ) : (
+        <Live room={room} call={call} onlineIds={onlineIds} />
+      )}
       <Modal visible={handoff.handedOverFrom !== null} transparent animationType="fade" onRequestClose={handoff.dismiss}>
         <View style={{ flex: 1, backgroundColor: "rgba(30,13,22,0.6)", justifyContent: "center", padding: 20 }}>
           <View accessibilityViewIsModal style={{ backgroundColor: palette.candle, borderRadius: 28, padding: 24, gap: 12 }}>
@@ -180,7 +199,9 @@ function InRoom({ room }: { room: Room }) {
               You’re now the host
             </Text>
             <Text color={palette.oxblood}>
-              {handoff.handedOverFrom} left the game, so the deck is yours. Swipe to the next question when everyone has talked it through.
+              {room.game === "puzzle"
+                ? `${handoff.handedOverFrom} left the puzzle. You can invite more friends, or end it for everyone.`
+                : `${handoff.handedOverFrom} left the game, so the deck is yours. Swipe to the next question when everyone has talked it through.`}
             </Text>
             <Button title="Got it" onPress={handoff.dismiss} style={{ backgroundColor: palette.oxblood }} />
           </View>
@@ -192,7 +213,18 @@ function InRoom({ room }: { room: Room }) {
 
 function leaveOrEnd(room: Room, leave: () => Promise<unknown>, end: () => Promise<unknown>) {
   const goHome = () => router.replace("/");
-  if (room.me.isHost) {
+  if (room.game === "puzzle" && room.status === "live") {
+    const alone = room.members.length === 1;
+    showDialog(
+      "Leave the puzzle?",
+      alone ? "It’s saved, so you can come back to it from Home." : "The others can keep going, and you can rejoin.",
+      [
+        { label: "Cancel", kind: "cancel" },
+        { label: "Leave", onPress: () => leave().then(goHome) },
+        ...(room.me.isHost ? [{ label: "End puzzle for good", kind: "destructive" as const, onPress: () => end() }] : []),
+      ],
+    );
+  } else if (room.me.isHost) {
     showDialog("Leave the game?", "End it for everyone, or leave and hand the deck to the next person.", [
       { label: "Cancel", kind: "cancel" },
       { label: "Leave", onPress: () => leave().then(goHome) },
@@ -207,7 +239,7 @@ function leaveOrEnd(room: Room, leave: () => Promise<unknown>, end: () => Promis
 }
 
 function seatsFree(room: Room) {
-  return room.members.length + room.pendingInvites.length < 4;
+  return room.members.length + room.pendingInvites.length < MAX_ROOM_MEMBERS;
 }
 
 function openInvite(room: Room) {
@@ -279,7 +311,7 @@ function Lobby({ room, call }: { room: Room; call: CallState }) {
       </View>
       <View style={{ gap: 4 }}>
         <Text soft>
-          {room.title}, {plural(room.questionLimit, "question")}{room.adultMode ? ", 18+ mode" : ""}
+          {room.title}, {gameSize(room)}{room.adultMode ? ", 18+ mode" : ""}
         </Text>
         <Text variant="title">Waiting for everyone</Text>
       </View>
@@ -321,6 +353,139 @@ function Lobby({ room, call }: { room: Room; call: CallState }) {
   );
 }
 
+function confirmReport(room: Room, report: () => Promise<unknown>) {
+  showDialog("Report this photo?", `We’ll look at the photo ${room.host?.name ?? "someone"}’s puzzle uses.`, [
+    { label: "Cancel", kind: "cancel" },
+    {
+      label: "Report",
+      kind: "destructive",
+      onPress: () =>
+        report()
+          .then(() => showDialog("Thanks for telling us", "Your report was sent."))
+          .catch((e) => showError("Couldn't send your report", e)),
+    },
+  ]);
+}
+
+/** A puzzle for one: no call, chat or lobby. It's saved as you go. */
+function SoloPuzzle({ room }: { room: Room }) {
+  const end = useMutation(api.rooms.end);
+  return (
+    <View style={{ flex: 1, padding: 12, paddingTop: 8, gap: 12 }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+        <IconButton name="back" label="Back to home" onPress={() => router.replace("/")} />
+        <Text variant="bodyStrong">{room.title}</Text>
+        <Button
+          small
+          kind="secondary"
+          title="End"
+          onPress={() =>
+            showDialog("End this puzzle?", "You won’t be able to finish it. To take a break, just go back: it’s saved.", [
+              { label: "Cancel", kind: "cancel" },
+              {
+                label: "End puzzle",
+                kind: "destructive",
+                onPress: () => end({ roomId: room._id }).catch((e) => showError("Couldn't end the puzzle", e)),
+              },
+            ])
+          }
+        />
+      </View>
+      <PuzzleTable roomId={room._id} solo meId={room.me._id} members={room.members} />
+    </View>
+  );
+}
+
+function LivePuzzle({ room, call, onlineIds }: { room: Room; call: CallState; onlineIds: Set<string> }) {
+  const leave = useMutation(api.rooms.leave);
+  const end = useMutation(api.rooms.end);
+  const report = useMutation(api.puzzles.reportPhoto);
+  const isOwner = useQuery(api.puzzles.get, { roomId: room._id })?.isOwner ?? true;
+  const chat = useChat(room);
+  const { height } = useWindowDimensions();
+  return (
+    <View style={{ flex: 1, padding: 12, paddingTop: 8, gap: 12 }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 8 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.accent }} />
+          <Text variant="small">Live, {room.members.length === 1 ? "1 person" : `${room.members.length} people`}</Text>
+        </View>
+        <View style={{ flexDirection: "row", gap: 16 }}>
+          {!isOwner ? (
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={10}
+              onPress={() => confirmReport(room, () => report({ roomId: room._id }))}
+            >
+              <Text variant="small" soft>
+                Report photo
+              </Text>
+            </Pressable>
+          ) : null}
+          {room.me.isHost && seatsFree(room) ? (
+            <Pressable accessibilityRole="button" onPress={() => openInvite(room)} hitSlop={10}>
+              <Text variant="smallStrong" color={palette.lilac}>
+                Invite friends
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+      <VideoTiles members={room.members} meId={room.me._id} call={call} style={{ height: Math.max(110, Math.round(height * 0.16)) }} />
+      <CallProblem call={call} />
+      <PuzzleTable roomId={room._id} solo={false} meId={room.me._id} members={room.members} />
+      <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 12 }}>
+        <MicCamButtons call={call} />
+        <ChatButton chat={chat} />
+        <IconButton
+          name="end"
+          label="Leave game"
+          size={52}
+          bg={c.accent}
+          color="#FFFFFF"
+          onPress={() => leaveOrEnd(room, () => leave({ roomId: room._id }), () => end({ roomId: room._id }))}
+        />
+      </View>
+      <ChatSheet
+        open={chat.open}
+        onClose={chat.close}
+        roomId={room._id}
+        members={room.members}
+        onlineIds={onlineIds}
+        meId={room.me._id}
+      />
+    </View>
+  );
+}
+
+/** Whether chat is open, and how many messages came in since it was last closed. */
+function useChat(room: Room) {
+  const messages = useQuery(api.messages.list, { roomId: room._id });
+  const [open, setOpen] = useState(false);
+  const [seenAt, setSeenAt] = useState(0);
+  return {
+    open,
+    unread: open ? 0 : (messages ?? []).filter((m) => !m.mine && m.createdAt > seenAt).length,
+    show: () => setOpen(true),
+    close: () => {
+      setSeenAt(Math.max(seenAt, ...(messages ?? []).map((m) => m.createdAt)));
+      setOpen(false);
+    },
+  };
+}
+
+function ChatButton({ chat }: { chat: ReturnType<typeof useChat> }) {
+  return (
+    <IconButton
+      name="chat"
+      label={chat.unread ? `Open chat, ${chat.unread} new` : "Open chat"}
+      size={52}
+      badge={chat.unread}
+      onPress={chat.show}
+    />
+  );
+}
+
 /**
  * The host's deck moves show on their phone straight away; the server catches
  * up a moment later, and undoes the move if it refused it.
@@ -355,17 +520,8 @@ function Live({ room, call, onlineIds }: { room: Room; call: CallState; onlineId
   const { next, goTo } = useDeckMoves(id);
   const leave = useMutation(api.rooms.leave);
   const end = useMutation(api.rooms.end);
-  const messages = useQuery(api.messages.list, { roomId: room._id });
-  const [chatOpen, setChatOpen] = useState(false);
+  const chat = useChat(room);
   const [deckOpen, setDeckOpen] = useState(false);
-  // Unread = other people's messages newer than when chat was last closed.
-  const [seenAt, setSeenAt] = useState(0);
-  const unread = chatOpen ? 0 : (messages ?? []).filter((m) => !m.mine && m.createdAt > seenAt).length;
-  const openChat = () => setChatOpen(true);
-  const closeChat = () => {
-    setSeenAt(Math.max(seenAt, ...(messages ?? []).map((m) => m.createdAt)));
-    setChatOpen(false);
-  };
   // Short screens drop the card illustration so the question always fits.
   const { height } = useWindowDimensions();
 
@@ -425,7 +581,7 @@ function Live({ room, call, onlineIds }: { room: Room; call: CallState; onlineId
       ) : null}
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
         <MicCamButtons call={call} />
-        <IconButton name="chat" label={unread ? `Open chat, ${unread} new` : "Open chat"} size={52} badge={unread} onPress={openChat} />
+        <ChatButton chat={chat} />
         {room.me.isHost ? <IconButton name="deck" label="Deck overview" size={52} onPress={() => setDeckOpen(true)} /> : null}
         <IconButton
           name="end"
@@ -437,8 +593,8 @@ function Live({ room, call, onlineIds }: { room: Room; call: CallState; onlineId
         />
       </View>
       <ChatSheet
-        open={chatOpen}
-        onClose={closeChat}
+        open={chat.open}
+        onClose={chat.close}
         roomId={room._id}
         members={room.members}
         onlineIds={onlineIds}
@@ -455,6 +611,62 @@ function Live({ room, call, onlineIds }: { room: Room; call: CallState; onlineId
         onPick={(index) => goTo({ roomId: room._id, index }).catch(fail)}
       />
     </View>
+  );
+}
+
+const BIG_NUMBER = { fontFamily: "Gloock_400Regular", fontSize: 88, lineHeight: 92, fontVariant: ["tabular-nums" as const] };
+
+/** The finished picture (or how far they got), and what can be done with the photo. */
+function PuzzleResult({ room, puzzle }: { room: Room; puzzle: NonNullable<Room["puzzle"]> }) {
+  const details = useQuery(api.puzzles.get, { roomId: room._id });
+  const deletePhoto = useMutation(api.puzzles.deletePhoto);
+  const report = useMutation(api.puzzles.reportPhoto);
+  const done = puzzle.groupsLeft === 1;
+  return (
+    <>
+      {details?.imageUrl && done ? (
+        <Image
+          source={{ uri: details.imageUrl }}
+          accessibilityLabel="The finished puzzle"
+          contentFit="contain"
+          style={{ width: "100%", aspectRatio: details.width / details.height, borderRadius: 22 }}
+        />
+      ) : !done ? (
+        <Text style={BIG_NUMBER} color={palette.lilac}>
+          {Math.min(99, Math.round(puzzleProgress(puzzle.pieceCount, puzzle.groupsLeft) * 100))}%
+        </Text>
+      ) : null}
+      <Text variant="display">{done ? "Every piece in place" : "Puzzle ended"}</Text>
+      <Text soft>{puzzleProgressLabel(puzzle.pieceCount, puzzle.groupsLeft)}.</Text>
+      {details?.imageUrl ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+          <Text variant="small" soft>
+            The photo is deleted 30 days after the game.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={10}
+            onPress={() =>
+              details.isOwner
+                ? showDialog("Delete this photo?", "It’s removed for everyone who played.", [
+                    { label: "Cancel", kind: "cancel" },
+                    {
+                      label: "Delete",
+                      kind: "destructive",
+                      onPress: () =>
+                        deletePhoto({ roomId: room._id }).catch((e) => showError("Couldn't delete the photo", e)),
+                    },
+                  ])
+                : confirmReport(room, () => report({ roomId: room._id }))
+            }
+          >
+            <Text variant="smallStrong" color={palette.lilac}>
+              {details.isOwner ? "Delete it now" : "Report photo"}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
+    </>
   );
 }
 
@@ -498,21 +710,29 @@ function GameOver({ room }: { room: Room }) {
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 20 }}>
         <View style={{ marginTop: 40, gap: 12 }}>
-          <Text style={{ fontFamily: "Gloock_400Regular", fontSize: 88, lineHeight: 92, fontVariant: ["tabular-nums"] }} color={palette.lilac}>
-            {played}/{room.questionLimit}
-          </Text>
-          <Text variant="display">{played >= room.questionLimit ? "That's the whole deck" : "Game over"}</Text>
+          {room.puzzle ? (
+            <PuzzleResult room={room} puzzle={room.puzzle} />
+          ) : (
+            <>
+              <Text style={BIG_NUMBER} color={palette.lilac}>
+                {played}/{room.questionLimit}
+              </Text>
+              <Text variant="display">{played >= room.questionLimit ? "That's the whole deck" : "Game over"}</Text>
+            </>
+          )}
           <Text soft>
-            You played {room.title}
+            {room.puzzle ? "You played" : `You played ${room.title}`}
             {others.length ? ` with ${others.map((o) => o.name).join(", ")}` : ""}
             {minutes ? ` for ${minutes} ${minutes === 1 ? "minute" : "minutes"}` : ""}.
           </Text>
         </View>
-        <View style={{ flexDirection: "row", gap: 6 }} accessibilityElementsHidden>
-          {Array.from({ length: room.questionLimit }, (_, i) => (
-            <View key={i} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: i < played ? palette.lilac : c.surface }} />
-          ))}
-        </View>
+        {room.puzzle ? null : (
+          <View style={{ flexDirection: "row", gap: 6 }} accessibilityElementsHidden>
+            {Array.from({ length: room.questionLimit }, (_, i) => (
+              <View key={i} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: i < played ? palette.lilac : c.surface }} />
+            ))}
+          </View>
+        )}
 
         {room.questions.length ? (
           <View style={{ gap: 10 }}>
@@ -526,7 +746,7 @@ function GameOver({ room }: { room: Room }) {
           </View>
         ) : null}
 
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 10, display: room.solo ? "none" : "flex" }}>
           <Text variant="bodyStrong">Chat</Text>
           {messages === undefined ? <SkeletonMessages /> : null}
           {messages?.length === 0 ? <Text soft>No one wrote anything in the chat.</Text> : null}
@@ -552,7 +772,9 @@ function GameOver({ room }: { room: Room }) {
         </View>
       </ScrollView>
       <View style={{ padding: 20, paddingTop: 8, gap: 12 }}>
-        {replayWith.length ? <Button title="Play again with the same people" loading={busy} onPress={again} /> : null}
+        {room.puzzle ? (
+          <Button title="New puzzle" onPress={() => router.push("/new-puzzle")} />
+        ) : replayWith.length ? <Button title="Play again with the same people" loading={busy} onPress={again} /> : null}
         <Button title="Back" kind="outline" onPress={goBack} />
       </View>
     </View>

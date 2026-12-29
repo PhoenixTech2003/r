@@ -1,6 +1,6 @@
 "use client";
 
-import { CATEGORIES } from "@r/shared";
+import { CATEGORIES, gameProgress } from "@r/shared";
 import { usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useRouter } from "next/navigation";
@@ -58,13 +58,13 @@ function GameRow({ game, onPress }: { game: Game; onPress: () => void }) {
   const cat = CATEGORIES[first];
   const minutes = Math.max(1, Math.round((game.endedAt - game.startedAt) / 60000));
   const names = game.people.map((p) => p.name);
-  const progress = game.questionLimit ? Math.min(1, game.questionsPlayed / game.questionLimit) : 0;
+  const { progress, label } = gameProgress(game);
 
   return (
     <button
       type="button"
       onClick={onPress}
-      aria-label={`${game.title}${names.length ? ` with ${names.join(" and ")}` : ""}, ${game.questionsPlayed} of ${game.questionLimit} questions, ${relativeDay(game.endedAt)}`}
+      aria-label={`${game.title}${names.length ? ` with ${names.join(" and ")}` : ""}, ${label}, ${relativeDay(game.endedAt)}`}
       className="flex w-full cursor-pointer overflow-hidden rounded-[22px] text-left transition-transform active:scale-[0.98]"
       style={{ backgroundColor: c.card }}
     >
@@ -124,7 +124,7 @@ function GameRow({ game, onPress }: { game: Game; onPress: () => void }) {
               />
             </div>
             <Text variant="label" soft style={{ fontSize: 12 }}>
-              {game.questionsPlayed} of {game.questionLimit} questions
+              {label}
             </Text>
           </div>
         </div>

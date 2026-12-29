@@ -1,3 +1,4 @@
+import { puzzleProgressLabel } from "@r/shared";
 import { usePaginatedQuery, useQuery } from "convex/react";
 import { router } from "expo-router";
 import { Pressable, ScrollView, View } from "react-native";
@@ -24,6 +25,7 @@ export default function Home() {
   const history = status === "LoadingFirstPage" ? undefined : results;
   const online = (friends ?? []).filter((f) => f.online);
   const invite = invites?.[0];
+  const unfinished = useQuery(api.puzzles.unfinished)?.find((p) => p.roomId !== current?.roomId);
   const favourite = customGames?.[0];
 
   return (
@@ -57,7 +59,9 @@ export default function Home() {
               Go back
             </Text>
           </Pressable>
-        ) : invite ? (
+        ) : null}
+        {/* A paused puzzle can stay open for days, so it doesn't hide invites. */}
+        {invite && (!current || current.game === "puzzle") ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push({ pathname: "/room/[id]", params: { id: invite.roomId } })}
@@ -72,6 +76,21 @@ export default function Home() {
             </Text>
           </Pressable>
         ) : null}
+        {unfinished && !current && !invite ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: "/room/[id]", params: { id: unfinished.roomId } })}
+            style={{ backgroundColor: c.highlight, borderRadius: 18, padding: 16, flexDirection: "row", alignItems: "center", gap: 12 }}
+          >
+            <Text style={{ flex: 1 }} color="#4A1024">
+              Your <Text variant="bodyStrong" color="#4A1024">jigsaw puzzle</Text> is waiting.{" "}
+              {puzzleProgressLabel(unfinished.pieceCount, unfinished.groupsLeft)} done.
+            </Text>
+            <Text variant="bodyStrong" color="#4A1024">
+              Continue
+            </Text>
+          </Pressable>
+        ) : null}
 
         <View style={{ backgroundColor: c.feature, borderRadius: 28, padding: 20, paddingTop: 18, gap: 12 }}>
           <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
@@ -80,7 +99,7 @@ export default function Home() {
                 Start a game
               </Text>
               <Text variant="small" color={c.onFeature} style={{ opacity: 0.85 }}>
-                Pick a category, invite up to 3 friends, and talk it through.
+                Talk through a deck of questions or piece together a photo, with friends or on your own.
               </Text>
             </View>
             <Scene id="start" width={150} height={100} />

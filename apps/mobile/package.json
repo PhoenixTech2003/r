@@ -10,6 +10,7 @@
     "@expo-google-fonts/gloock": "^0.4.2",
     "@r/backend": "workspace:*",
     "@r/shared": "workspace:*",
+    "@shopify/react-native-skia": "2.14.0",
     "better-auth": "~1.7.16",
     "convex": "^1.49.0",
     "expo": "~58.0.23",
