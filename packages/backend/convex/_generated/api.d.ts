@@ -20,6 +20,8 @@ import type * as messages from "../messages.js";
 import type * as notify from "../notify.js";
 import type * as presence from "../presence.js";
 import type * as profiles from "../profiles.js";
+import type * as puzzleHelpers from "../puzzleHelpers.js";
+import type * as puzzles from "../puzzles.js";
 import type * as rooms from "../rooms.js";
 import type * as webPush from "../webPush.js";
 
@@ -42,6 +44,8 @@ declare const fullApi: ApiFromModules<{
   notify: typeof notify;
   presence: typeof presence;
   profiles: typeof profiles;
+  puzzleHelpers: typeof puzzleHelpers;
+  puzzles: typeof puzzles;
   rooms: typeof rooms;
   webPush: typeof webPush;
 }>;

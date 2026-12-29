@@ -136,7 +136,9 @@ function RootNavigator() {
         <Stack.Protected guard={hasProfile}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="new-game" />
+          <Stack.Screen name="new-cards" />
           <Stack.Screen name="custom-mix" />
+          <Stack.Screen name="new-puzzle" />
           <Stack.Screen name="game-settings" />
           <Stack.Screen name="invite-friends" />
           <Stack.Screen name="add-friend" />

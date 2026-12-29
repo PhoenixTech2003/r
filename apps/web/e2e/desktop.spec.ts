@@ -28,6 +28,7 @@ test("Home switches navigation and preserves the invite through desktop game set
 
   await page.setViewportSize({ width: 1024, height: 720 });
   await invite.click();
+  await page.getByRole("link", { name: /Relationship cards/ }).click();
   const fun = page.getByRole("button", { name: /Fun & Random/ });
   const memories = page.getByRole("button", { name: /Our Memories/ });
   await expect(fun).toBeVisible();

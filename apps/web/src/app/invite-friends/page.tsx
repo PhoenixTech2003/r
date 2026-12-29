@@ -23,11 +23,14 @@ function InviteFriendsContent() {
   const customGameId = searchParams.get("customGameId") ?? undefined;
   const countRaw = searchParams.get("count") ?? undefined;
   const adultRaw = searchParams.get("adult") ?? undefined;
+  // Set when the invites are for a new jigsaw: the uploaded photo and its size.
+  const puzzlePhoto = searchParams.get("puzzle") ?? undefined;
   const initialInvite = searchParams.get("invite") ?? undefined;
 
   const friends = useQuery(api.friends.list);
   const room = useQuery(api.rooms.get, roomId ? { roomId } : "skip");
   const create = useMutation(api.rooms.create);
+  const createPuzzle = useMutation(api.puzzles.create);
   const inviteMore = useMutation(api.rooms.invite);
 
   const [picked, setPicked] = useState<Id<"profiles">[]>(() =>
@@ -60,14 +63,23 @@ function InviteFriendsContent() {
       return;
     }
     try {
-      const newRoomId = await create({
-        mode,
-        categories: parseCategories(categoriesRaw),
-        customGameId: customGameId ? (customGameId as Id<"customGames">) : undefined,
-        questionLimit: parseCount(countRaw),
-        adultMode: adultRaw === "1",
-        inviteeIds: picked,
-      });
+      const newRoomId = puzzlePhoto
+        ? await createPuzzle({
+            imageId: puzzlePhoto as Id<"_storage">,
+            width: Number(searchParams.get("width")),
+            height: Number(searchParams.get("height")),
+            pieces: Number(searchParams.get("pieces")),
+            solo: false,
+            inviteeIds: picked,
+          })
+        : await create({
+            mode,
+            categories: parseCategories(categoriesRaw),
+            customGameId: customGameId ? (customGameId as Id<"customGames">) : undefined,
+            questionLimit: parseCount(countRaw),
+            adultMode: adultRaw === "1",
+            inviteeIds: picked,
+          });
       router.replace(`/room/${newRoomId}`);
     } catch (e) {
       showError("Couldn't open the room", e);

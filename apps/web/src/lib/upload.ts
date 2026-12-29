@@ -1,5 +1,6 @@
 "use client";
 
+import { puzzleImageProblem, puzzleImageSize } from "@r/shared";
 import type { Id } from "./api";
 
 const MAX_AVATAR_PX = 512;
@@ -56,6 +57,41 @@ export async function processAvatarFile(file: File): Promise<ProcessedAvatar> {
     });
     const previewUrl = URL.createObjectURL(blob);
     return { blob, previewUrl, mimeType };
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+export type ProcessedPhoto = { blob: Blob; previewUrl: string; width: number; height: number };
+
+/**
+ * Shrinks a photo for a puzzle, keeping its shape. Drawing it again also drops
+ * hidden details like where it was taken.
+ */
+export async function processPuzzlePhoto(file: File): Promise<ProcessedPhoto> {
+  if (!file.type.startsWith("image/")) throw new Error("Please choose an image file.");
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = objectUrl;
+    await img.decode().catch(() => {
+      throw new Error("Couldn't read that image. Try another photo.");
+    });
+    const problem = puzzleImageProblem(img.naturalWidth, img.naturalHeight);
+    if (problem) throw new Error(problem);
+    const { width, height } = puzzleImageSize(img.naturalWidth, img.naturalHeight);
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Couldn't process that image in this browser.");
+    // JPEG has no transparency; without this, see-through areas turn black.
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(img, 0, 0, width, height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    if (!blob) throw new Error("Couldn't compress your photo. Try again.");
+    return { blob, previewUrl: URL.createObjectURL(blob), width, height };
   } finally {
     URL.revokeObjectURL(objectUrl);
   }

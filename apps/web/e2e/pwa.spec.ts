@@ -109,7 +109,7 @@ test.describe("PWA manifest, icons, service worker, headers, and iOS meta", () =
     await attachMockBackend(page, createDefaultMockState({ authenticated: false, profile: null }));
 
     await page.goto("/welcome", { waitUntil: "networkidle" });
-    await expect(page.getByRole("heading", { name: /Questions that bring you closer/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Games that bring you closer/i })).toBeVisible();
 
     await page.goto("/sign-in", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { name: /Welcome back/i })).toBeVisible();

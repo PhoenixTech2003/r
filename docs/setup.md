@@ -37,4 +37,4 @@ Mobile push uses the Expo project id in `app.json` (`expo.extra.eas.projectId`, 
 
 ## Native builds
 
-The app uses native modules (Agora, Better Auth secure storage, notifications), so it runs in a development build, not Expo Go: `pnpm ios` / `pnpm android` in `apps/mobile`, or `eas build --profile development`.
+The app uses native modules (Agora, Skia, Better Auth secure storage, notifications), so it runs in a development build, not Expo Go: `pnpm ios` / `pnpm android` in `apps/mobile`, or `eas build --profile development`.

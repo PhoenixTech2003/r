@@ -107,8 +107,15 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
         const permission = await requestAndroidPermissions();
         if (cancelled) return;
         setBlocked(permission === "blocked");
-        if (permission === "blocked") throw new Error("Camera and microphone are turned off for R. Allow them in Settings to join the call.");
-        if (permission === "denied") throw new Error("Allow camera and microphone access to join the call.");
+        if (permission !== "granted") {
+          setStatus("error");
+          setMicOn(false);
+          setCamOn(false);
+          setError(permission === "blocked"
+            ? "Allow camera and microphone access in Settings to join the call."
+            : "Allow camera and microphone access to join the call.");
+          return;
+        }
         const { appId, channel, uid, token } = await getToken({ roomId });
         if (cancelled) return;
         engine = createAgoraRtcEngine();
@@ -128,12 +135,12 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
           autoSubscribeAudio: true,
           autoSubscribeVideo: true,
         });
-      } catch (e) {
+      } catch {
         if (cancelled) return;
         setStatus("error");
         setMicOn(false);
         setCamOn(false);
-        setError(e instanceof Error ? e.message : "Couldn't connect the call.");
+        setError("Couldn’t connect to the call.");
       }
     })();
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { puzzleProgressLabel } from "@r/shared";
 import { usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -30,6 +31,7 @@ export default function HomePage() {
   const history = status === "LoadingFirstPage" ? undefined : results;
   const online = (friends ?? []).filter((f) => f.online);
   const invite = invites?.[0];
+  const unfinished = useQuery(api.puzzles.unfinished)?.find((p) => p.roomId !== current?.roomId);
   const favourite = customGames?.[0];
 
   return (
@@ -75,7 +77,9 @@ export default function HomePage() {
               Go back
             </Text>
           </Link>
-        ) : invite ? (
+        ) : null}
+        {/* A paused puzzle can stay open for days, so it doesn't hide invites. */}
+        {invite && (!current || current.game === "puzzle") ? (
           <Link
             href={`/room/${invite.roomId}`}
             className="flex items-center gap-3 rounded-[18px] p-4 transition-transform active:scale-[0.99]"
@@ -89,6 +93,24 @@ export default function HomePage() {
             </Text>
             <Text variant="bodyStrong" color="#4A1024" className="shrink-0">
               Join
+            </Text>
+          </Link>
+        ) : null}
+        {unfinished && !current && !invite ? (
+          <Link
+            href={`/room/${unfinished.roomId}`}
+            className="flex items-center gap-3 rounded-[18px] p-4 transition-transform active:scale-[0.99]"
+            style={{ backgroundColor: c.highlight }}
+          >
+            <Text className="flex-1" color="#4A1024">
+              Your{" "}
+              <Text variant="bodyStrong" color="#4A1024">
+                jigsaw puzzle
+              </Text>{" "}
+              is waiting. {puzzleProgressLabel(unfinished.pieceCount, unfinished.groupsLeft)} done.
+            </Text>
+            <Text variant="bodyStrong" color="#4A1024" className="shrink-0">
+              Continue
             </Text>
           </Link>
         ) : null}
@@ -109,7 +131,7 @@ export default function HomePage() {
                   Start a game
                 </Text>
                 <Text variant="small" className="lg:max-w-xs lg:text-lg" color={c.onFeature} style={{ opacity: 0.85 }}>
-                  Pick a category, invite up to 3 friends, and talk it through.
+                  Play with your partner, gather your friends or unwind with a solo puzzle.
                 </Text>
               </div>
               <div className="h-[100px] w-[150px] shrink-0 lg:absolute lg:inset-y-0 lg:right-[3%] lg:h-auto lg:w-[40%]">
@@ -242,7 +264,7 @@ export default function HomePage() {
               <EmptyState
                 scene="deck"
                 title="No games yet"
-                body="Every game you finish lands here, with the questions you talked through."
+                body="Come back here to revisit your games and see who played."
                 cta={{ label: "Start your first game", onPress: () => router.push("/new-game") }}
               />
             ) : null}

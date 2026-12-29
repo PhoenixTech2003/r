@@ -1,7 +1,7 @@
 {
   "name": "R",
   "short_name": "R",
-  "description": "Questions that bring you closer. Join a live video room with up to 3 friends and talk through AI-generated questions, one card at a time.",
+  "description": "R is a gaming platform for couples and groups. Play relationship cards or solve a photo puzzle together over video.",
   "lang": "en",
   "dir": "ltr",
   "id": "/",
@@ -16,7 +16,7 @@
   },
   "background_color": "#FBEDEC",
   "theme_color": "#FBEDEC",
-  "categories": ["social", "lifestyle", "entertainment"],
+  "categories": ["games", "social", "lifestyle", "entertainment"],
   "icons": [
     {
       "src": "/icons/icon-192.png",

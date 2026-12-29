@@ -33,8 +33,6 @@ export type CallState = {
   micOn: boolean;
   camOn: boolean;
   canFlipCamera: boolean;
-  /** True when the browser blocked camera/mic permissions permanently until changed in settings. */
-  blocked: boolean;
   /** True when iOS/browser autoplay policy blocked remote audio until a user tap. */
   autoplayBlocked: boolean;
   unlockAudio: () => void;
@@ -47,7 +45,7 @@ export type CallState = {
 // Agora audio tracks return a normalized level between 0 and 1.
 const SPEECH_LEVEL = 0.6;
 
-function friendlyMediaError(err: unknown): { message: string; blocked: boolean } {
+function friendlyMediaError(err: unknown): string {
   const name = err && typeof err === "object" && "name" in err ? String(err.name) : "";
   const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
   const msg = err instanceof Error ? err.message : "";
@@ -58,34 +56,18 @@ function friendlyMediaError(err: unknown): { message: string; blocked: boolean }
     code === "PERMISSION_DENIED" ||
     /permission/i.test(msg)
   ) {
-    return {
-      message:
-        "Camera and microphone access is blocked. Allow camera and microphone for R in your browser or iOS Safari settings, then tap Try again.",
-      blocked: true,
-    };
+    return "Allow camera and microphone access in your browser settings, then try again.";
   }
   if (name === "NotFoundError" || code === "DEVICE_NOT_FOUND") {
-    return {
-      message: "No camera or microphone was found on this device.",
-      blocked: false,
-    };
+    return "No camera or microphone was found on this device.";
   }
   if (name === "NotReadableError" || code === "NOT_READABLE") {
-    return {
-      message: "Your camera or microphone is in use by another app. Close it and tap Try again.",
-      blocked: false,
-    };
+    return "Your camera or microphone is in use by another app. Close it and tap Try again.";
   }
   if (typeof window !== "undefined" && !window.isSecureContext) {
-    return {
-      message: "Video calls require HTTPS. Open R over a secure connection.",
-      blocked: false,
-    };
+    return "Video calls require HTTPS. Open R over a secure connection.";
   }
-  return {
-    message: msg || "Couldn't connect the call.",
-    blocked: false,
-  };
+  return "Couldn’t connect to the call.";
 }
 
 /**
@@ -114,7 +96,6 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(true);
   const [canFlipCamera, setCanFlipCamera] = useState(false);
-  const [blocked, setBlocked] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -193,10 +174,8 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
         if (!cancelled) setStatus("connected");
       } catch (e) {
         if (!cancelled) {
-          const parsed = friendlyMediaError(e);
           setStatus("error");
-          setBlocked(parsed.blocked);
-          setError(parsed.message);
+          setError(friendlyMediaError(e));
         }
       }
     };
@@ -205,7 +184,6 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
       try {
         setStatus("connecting");
         setError(null);
-        setBlocked(false);
         setAutoplayBlocked(false);
 
         const mod = await import("agora-rtc-sdk-ng");
@@ -402,12 +380,10 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
       } catch (e) {
         if (cancelled) return;
         cleanupTracks();
-        const parsed = friendlyMediaError(e);
         setStatus("error");
         setMicOn(false);
         setCamOn(false);
-        setBlocked(parsed.blocked);
-        setError(parsed.message);
+        setError(friendlyMediaError(e));
       }
     };
 
@@ -487,7 +463,6 @@ export function useAgoraCall(roomId: Id<"rooms">, enabled: boolean): CallState {
     micOn,
     camOn,
     canFlipCamera,
-    blocked,
     autoplayBlocked,
     unlockAudio,
     retry,

@@ -1,5 +1,7 @@
 # Rooms, invites and the deck
 
+Jigsaw rooms share all of this except the deck. See [puzzles.md](puzzles.md).
+
 Functions: `convex/rooms.ts`. Screen: `apps/mobile/src/app/room/[id].tsx`.
 
 ## Lifecycle
@@ -7,7 +9,7 @@ Functions: `convex/rooms.ts`. Screen: `apps/mobile/src/app/room/[id].tsx`.
 1. **Create** (`rooms.create`): one category, or a custom mix of two or more (from a saved custom game or picked on the spot). The host picks 1 to 20 questions (default 10) and can switch on 18+ mode if they've opted in. Up to 3 friends are invited. The whole deck is generated in the background straight away.
 2. **Lobby** (`status: "lobby"`): the call starts, people join, and the host taps Start. Pending invitees get a "started the game" push.
 3. **Live**: only the host moves the deck (`rooms.next`, `rooms.goTo`). The backend rejects moves from anyone else. Cards past `revealedCount` are never sent to clients.
-4. **Ended**: after the last card, when the host ends it, or when the last person leaves. Pending invites expire. An ended room's `members` lists everyone who played (with `leftAt`).
+4. **Ended**: after the last card, when the host ends it, or when the last person leaves (except jigsaws, which stay open). Pending invites expire. An ended room's `members` lists everyone who played (with `leftAt`).
 
 - The host's deck moves are optimistic (`useDeckMoves` in `room/[id].tsx`): `rooms.get` also gives the host the `upcoming` card, so a swipe shows it before the server confirms; a refused move is rolled back and the card springs back. `SwipeDeck` animates every card change for everyone: the old card flies off in the direction of travel and the new one rises from the deck.
 

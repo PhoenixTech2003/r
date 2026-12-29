@@ -10,6 +10,11 @@ export type GameParams = {
   adult?: string;
   /** A friend to pre-select on the invite screen. */
   invite?: string;
+  /** For a new jigsaw: the uploaded photo's id, its size in pixels, and how many pieces. */
+  puzzle?: string;
+  width?: string;
+  height?: string;
+  pieces?: string;
 };
 
 export function parseCategories(raw: string | undefined): CategoryId[] {

@@ -1,12 +1,13 @@
 "use client";
 
-import { CATEGORIES, type CategoryId } from "@r/shared";
+import { CATEGORIES, gameProgress, type CategoryId } from "@r/shared";
 import { relativeDay } from "@/lib/dates";
 import { Scene } from "./category";
 import { Avatar, Text } from "./ui";
 
 type Game = {
   title: string;
+  puzzle: { pieceCount: number; groupsLeft: number } | null;
   categories: CategoryId[];
   people: { _id: string; name: string; avatarUrl: string | null }[];
   questionsPlayed: number;
@@ -14,23 +15,23 @@ type Game = {
   endedAt: number;
 };
 
-/** A finished game, drawn like one of its question cards. */
+/** A finished game on the recent games rail. */
 export function GameCard({ game, onPress }: { game: Game; onPress: () => void }) {
   const first = game.categories[0] ?? "fun";
   const { color, ink } = CATEGORIES[first];
   const names = game.people.map((p) => p.name);
-  const progress = game.questionLimit ? Math.min(1, game.questionsPlayed / game.questionLimit) : 0;
+  const { progress, label } = gameProgress(game);
 
   return (
     <button
       type="button"
       onClick={onPress}
-      aria-label={`${game.title}${names.length ? ` with ${names.join(" and ")}` : ""}, ${game.questionsPlayed} of ${game.questionLimit} questions, ${relativeDay(game.endedAt)}`}
+      aria-label={`${game.title}${names.length ? ` with ${names.join(" and ")}` : ""}, ${label}, ${relativeDay(game.endedAt)}`}
       className="min-w-0 shrink-0 cursor-pointer snap-start overflow-hidden rounded-3xl text-left transition-transform active:scale-[0.98]"
       style={{ backgroundColor: color }}
     >
       <div className="relative h-24 px-2 pt-2 lg:h-32">
-        <Scene id={first} height="100%" />
+        <Scene id={game.puzzle ? "jigsaw" : first} height="100%" />
         <span
           className="absolute top-2.5 left-3 rounded-[10px] px-2 py-0.5 text-[12px] font-semibold"
           style={{ backgroundColor: "rgba(255,255,255,0.55)", color: ink }}
@@ -81,7 +82,7 @@ export function GameCard({ game, onPress }: { game: Game; onPress: () => void })
               />
             </div>
             <Text variant="label" color={ink} style={{ fontSize: 12 }}>
-              {game.questionsPlayed} of {game.questionLimit} questions
+              {label}
             </Text>
           </div>
         </div>

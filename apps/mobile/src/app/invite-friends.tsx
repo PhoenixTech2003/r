@@ -18,6 +18,7 @@ export default function InviteFriends() {
   const friends = useQuery(api.friends.list);
   const room = useQuery(api.rooms.get, params.roomId ? { roomId: params.roomId } : "skip");
   const create = useMutation(api.rooms.create);
+  const createPuzzle = useMutation(api.puzzles.create);
   const inviteMore = useMutation(api.rooms.invite);
   const [picked, setPicked] = useState<Id<"profiles">[]>(params.invite ? [params.invite as Id<"profiles">] : []);
   const [busy, setBusy] = useState(false);
@@ -43,14 +44,23 @@ export default function InviteFriends() {
       return;
     }
     try {
-      const roomId = await create({
-        mode: params.mode === "custom" ? "custom" : "standard",
-        categories: parseCategories(params.categories),
-        customGameId: params.customGameId ? (params.customGameId as Id<"customGames">) : undefined,
-        questionLimit: parseCount(params.count),
-        adultMode: params.adult === "1",
-        inviteeIds: picked,
-      });
+      const roomId = params.puzzle
+        ? await createPuzzle({
+            imageId: params.puzzle as Id<"_storage">,
+            width: Number(params.width),
+            height: Number(params.height),
+            pieces: Number(params.pieces),
+            solo: false,
+            inviteeIds: picked,
+          })
+        : await create({
+            mode: params.mode === "custom" ? "custom" : "standard",
+            categories: parseCategories(params.categories),
+            customGameId: params.customGameId ? (params.customGameId as Id<"customGames">) : undefined,
+            questionLimit: parseCount(params.count),
+            adultMode: params.adult === "1",
+            inviteeIds: picked,
+          });
       router.dismissAll();
       router.replace({ pathname: "/room/[id]", params: { id: roomId } });
     } catch (e) {

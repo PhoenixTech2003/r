@@ -1,6 +1,6 @@
 "use client";
 
-import { CATEGORIES } from "@r/shared";
+import { CATEGORIES, gameProgress } from "@r/shared";
 import { usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useRouter } from "next/navigation";
@@ -58,13 +58,13 @@ function GameRow({ game, onPress }: { game: Game; onPress: () => void }) {
   const cat = CATEGORIES[first];
   const minutes = Math.max(1, Math.round((game.endedAt - game.startedAt) / 60000));
   const names = game.people.map((p) => p.name);
-  const progress = game.questionLimit ? Math.min(1, game.questionsPlayed / game.questionLimit) : 0;
+  const { progress, label } = gameProgress(game);
 
   return (
     <button
       type="button"
       onClick={onPress}
-      aria-label={`${game.title}${names.length ? ` with ${names.join(" and ")}` : ""}, ${game.questionsPlayed} of ${game.questionLimit} questions, ${relativeDay(game.endedAt)}`}
+      aria-label={`${game.title}${names.length ? ` with ${names.join(" and ")}` : ""}, ${label}, ${relativeDay(game.endedAt)}`}
       className="flex w-full cursor-pointer overflow-hidden rounded-[22px] text-left transition-transform active:scale-[0.98]"
       style={{ backgroundColor: c.card }}
     >
@@ -72,7 +72,7 @@ function GameRow({ game, onPress }: { game: Game; onPress: () => void }) {
         className="relative flex w-[104px] shrink-0 items-end justify-center pb-1.5"
         style={{ backgroundColor: cat.color }}
       >
-        <Scene id={first} width={104} height={74} />
+        <Scene id={game.puzzle ? "jigsaw" : first} width={104} height={74} />
         {game.categories.length > 1 ? (
           <div className="absolute top-2.5 left-2.5 flex gap-[3px]">
             {game.categories.slice(0, 4).map((id) => (
@@ -124,7 +124,7 @@ function GameRow({ game, onPress }: { game: Game; onPress: () => void }) {
               />
             </div>
             <Text variant="label" soft style={{ fontSize: 12 }}>
-              {game.questionsPlayed} of {game.questionLimit} questions
+              {label}
             </Text>
           </div>
         </div>
@@ -168,7 +168,7 @@ export default function HistoryPage() {
         <EmptyState
           scene="deck"
           title="No games yet"
-          body="Every game you finish lands here, with the questions you talked through."
+          body="Come back here to revisit your games and see who played."
           cta={{ label: "Start a game", onPress: () => router.push("/new-game") }}
         />
       ) : (

@@ -16,10 +16,10 @@ export default function WelcomePage() {
       </div>
       <div className="flex flex-col gap-2.5 lg:gap-6">
         <Text variant="display" as="h1" className="lg:text-[clamp(3rem,5vw,4.5rem)] lg:leading-[1.08]">
-          Questions that bring you closer
+          Games that bring you closer
         </Text>
         <Text soft as="p" className="lg:max-w-sm lg:text-xl">
-          Play with up to 3 friends or your partner over video, one question at a time.
+          Play cards or solve a jigsaw over video with your partner or up to 3 friends.
         </Text>
       </div>
       <div className="mt-auto flex flex-col gap-3 pb-2 lg:mt-4 lg:flex-row lg:[&>button]:min-w-40">

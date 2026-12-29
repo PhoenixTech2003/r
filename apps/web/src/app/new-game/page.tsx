@@ -1,52 +1,49 @@
 "use client";
 
-import { CATEGORY_IDS, type CategoryId } from "@r/shared";
+import { GAME_LIBRARY } from "@r/shared";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
-import { CategoryPicker } from "@/components/CategoryPicker";
-import { CategoryRow } from "@/components/category";
-import { Loading } from "@/components/ui";
+import { Suspense } from "react";
+import { Scene } from "@/components/category";
+import { Icon } from "@/components/Icon";
+import { Loading, Screen, TopBar } from "@/components/ui";
 import { buildSearchParams } from "@/lib/gameParams";
-import { useColors } from "@/theme/ThemeProvider";
 
-function NewGameContent() {
-  const c = useColors();
+function GameLibrary() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const invite = searchParams.get("invite") ?? undefined;
-  const [picked, setPicked] = useState<CategoryId | null>(null);
+  const invite = useSearchParams().get("invite") ?? undefined;
 
   return (
-    <CategoryPicker
-      mode="standard"
-      invite={invite}
-      disabled={!picked}
-      onNext={() => {
-        if (picked) {
-          router.push(`/game-settings${buildSearchParams({ mode: "standard", categories: picked, invite })}`);
-        }
-      }}
-    >
-      <div className="flex flex-1 flex-col gap-3 pb-2 lg:grid lg:grid-cols-4 lg:gap-4">
-        {CATEGORY_IDS.map((id) => (
-          <CategoryRow
-            key={id}
-            category={id}
-            selected={picked === id}
-            onPress={() => setPicked(id)}
-            ringColor={c.text}
-            bgColor={c.bg}
-          />
+    <Screen wide>
+      <TopBar title="Game library" onBack={() => router.back()} />
+      <div className="grid gap-4 pb-4 lg:grid-cols-2 lg:gap-6">
+        {GAME_LIBRARY.map((game) => (
+          <Link
+            key={game.path}
+            href={game.path + buildSearchParams({ invite })}
+            className="group flex flex-col gap-2 rounded-[28px] p-5 text-[#4A1024] transition-transform active:scale-[0.99] lg:p-8"
+            style={{ backgroundColor: game.background }}
+          >
+            <div className="flex items-center justify-between text-sm font-semibold">
+              {game.players}
+              <span className="rounded-full bg-white/60 p-2 group-hover:bg-white">
+                <Icon name="next" size={20} />
+              </span>
+            </div>
+            <Scene id={game.scene} height="clamp(6rem, 16dvh, 12rem)" />
+            <h2 className="font-display text-[26px] leading-tight lg:text-4xl">{game.title}</h2>
+            <p className="max-w-md text-sm leading-5 lg:text-base">{game.description}</p>
+          </Link>
         ))}
       </div>
-    </CategoryPicker>
+    </Screen>
   );
 }
 
 export default function NewGamePage() {
   return (
     <Suspense fallback={<Loading />}>
-      <NewGameContent />
+      <GameLibrary />
     </Suspense>
   );
 }

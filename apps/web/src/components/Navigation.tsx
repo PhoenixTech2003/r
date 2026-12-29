@@ -67,7 +67,7 @@ export function Navigation() {
       <Link
         href="/new-game"
         aria-label="Start a game"
-        aria-current={pathname === "/new-game" ? "page" : undefined}
+        aria-current={["/new-game", "/new-puzzle", "/new-cards", "/custom-mix"].includes(pathname) ? "page" : undefined}
         className="-mt-[18px] flex size-14 shrink-0 items-center justify-center gap-2 rounded-full bg-(--r-primary) text-(--r-on-primary) shadow-md transition-transform active:scale-95 lg:mx-auto lg:my-2 lg:size-12 lg:shadow-none xl:w-full xl:font-semibold"
       >
         <Icon name="plus" size={26} className="xl:size-5" />

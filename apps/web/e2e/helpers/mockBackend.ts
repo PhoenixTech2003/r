@@ -1,3 +1,4 @@
+import { applyDrop, puzzleGrid, scatterPieces, seededRandom, type PuzzleGroup, type PuzzleSpec } from "@r/shared/src/puzzle";
 import type { Page, WebSocketRoute } from "@playwright/test";
 
 /** Encodes a small nonnegative integer as Convex's little-endian 8-byte base64 timestamp. */
@@ -33,6 +34,7 @@ export type MockUserProfile = {
 
 export type MockState = {
   testPushEndpoint?: string;
+  puzzle?: PuzzleSpec & { groups: PuzzleGroup[]; imageUrl: string | null };
   authenticated: boolean;
   profile: MockUserProfile | null;
   friends: Array<{
@@ -64,6 +66,9 @@ export type MockState = {
   room: {
     _id: string;
     title: string;
+    game?: "puzzle" | "deck";
+    solo?: boolean;
+    puzzle?: { pieceCount: number; groupsLeft: number };
     mode: "standard" | "custom";
     categories: string[];
     questionLimit: number;
@@ -266,6 +271,14 @@ export async function attachMockBackend(page: Page, state: MockState) {
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({}) });
   });
 
+  let imageUrl: string | null = null;
+  await page.route("**/puzzle-upload", async (route) => {
+    if (route.request().headers()["content-type"] !== "image/jpeg") return route.fulfill({ status: 400 });
+    // WebKit doesn't expose Blob request bodies to Playwright. Serve the input fixture from storage.
+    imageUrl = "/icons/icon-512.png";
+    return route.fulfill({ json: { storageId: "photo_1" } });
+  });
+
   // Convex WebSocket wire protocol mock
   const activeSockets: Array<{
     ws: WebSocketRoute;
@@ -316,8 +329,21 @@ export async function attachMockBackend(page: Page, state: MockState) {
         return state.customGames;
       case "rooms:myInvites":
         return state.invites;
+      case "puzzles:unfinished":
+        return state.room?.puzzle && state.room.status !== "ended"
+          ? [{ roomId: state.room._id, solo: state.room.solo, ...state.room.puzzle, imageUrl: state.puzzle?.imageUrl }]
+          : [];
+      case "puzzles:get": {
+        if (!state.puzzle || !state.room?.puzzle) return null;
+        const { width, height, rows, cols, seed, imageUrl } = state.puzzle;
+        return { _id: "puzzle_1", width, height, rows, cols, seed, imageUrl, isOwner: true, ...state.room.puzzle };
+      }
+      case "puzzles:groups":
+        return state.puzzle?.groups ?? [];
+      case "puzzles:drags":
+        return [];
       case "rooms:current":
-        return state.room && state.room.status !== "ended"
+        return state.room && !state.room.solo && state.room.status !== "ended"
           ? { roomId: state.room._id, title: state.room.title }
           : null;
       case "rooms:get":
@@ -413,6 +439,40 @@ export async function attachMockBackend(page: Page, state: MockState) {
       case "customGames:remove":
         state.customGames = state.customGames.filter((g) => g._id !== args.id);
         return null;
+      case "puzzles:generateUploadUrl":
+        return "/puzzle-upload";
+      case "puzzles:create": {
+        if (!imageUrl || args.imageId !== "photo_1") throw new Error("Missing puzzle upload");
+        const width = Number(args.width);
+        const height = Number(args.height);
+        const spec = { width, height, seed: 7, ...puzzleGrid(Number(args.pieces), width, height) };
+        const groups = scatterPieces(spec, seededRandom(spec.seed)).map((offset, i) => ({
+          _id: `group_${i}`, pieces: [i], ...offset, z: i, heldBy: null,
+        }));
+        state.puzzle = { ...spec, groups, imageUrl };
+        const solo = Boolean(args.solo);
+        const room = createMockRoom(solo ? "live" : "lobby");
+        state.room = {
+          ...room, game: "puzzle", title: "Jigsaw puzzle", solo, questions: [], upcoming: null,
+          members: solo ? room.members.slice(0, 1) : room.members, pendingInvites: [],
+          puzzle: { pieceCount: groups.length, groupsLeft: groups.length },
+        };
+        return room._id;
+      }
+      case "puzzles:drop": {
+        const puzzle = state.puzzle;
+        if (!puzzle || !state.room?.puzzle) throw new Error("No puzzle in progress");
+        puzzle.groups = applyDrop(puzzle, puzzle.groups, String(args.groupId), Number(args.dx), Number(args.dy));
+        state.room.puzzle.groupsLeft = puzzle.groups.length;
+        if (puzzle.groups.length === 1) {
+          state.room.status = "ended";
+          state.room.endedAt = Date.now();
+        }
+        return null;
+      }
+      case "puzzles:deletePhoto":
+        if (state.puzzle) state.puzzle.imageUrl = null;
+        return null;
       case "rooms:create": {
         state.room = createMockRoom("lobby");
         return state.room._id;
@@ -423,7 +483,7 @@ export async function attachMockBackend(page: Page, state: MockState) {
             ...state.room,
             status: "live",
             startedAt: Date.now(),
-            upcoming: fullDeck[1] ?? null,
+            upcoming: state.room.puzzle ? null : fullDeck[1] ?? null,
           };
         }
         return null;

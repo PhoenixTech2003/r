@@ -13,6 +13,7 @@
 - Sheets (`components/Sheet.tsx`, `ChatSheet`) and the auth and profile forms use `KeyboardAvoidingView` with `behavior="padding"` on both platforms, since Android is edge-to-edge.
 - **Backend:** Convex in `packages/backend/convex`. Three components are installed in `convex.config.ts`: Better Auth, Agent and Presence.
 - **Shared:** `packages/shared` holds the eight categories (names, colors, depth, sample questions), product limits (4 people, 10 questions by default, 20 at most), both color themes, and the vector scenes/icon paths shared by `apps/mobile` and `apps/web`.
+- **Jigsaw puzzles** are a second game type in the same rooms, for one person or a group. See [puzzles.md](puzzles.md).
 - The app imports the backend's generated `api` from `@r/backend/convex/_generated/api` (re-exported in `src/lib/api.ts`).
 
 ## Data model

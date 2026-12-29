@@ -53,10 +53,14 @@ export default defineSchema({
     reporterId: v.id("profiles"),
     reportedId: v.id("profiles"),
     messageId: v.optional(v.id("messages")),
+    /** Set when the report is about a puzzle's photo. */
+    puzzleId: v.optional(v.id("puzzles")),
     reason: v.string(),
     status: v.union(v.literal("open"), v.literal("reviewed")),
     createdAt: v.number(),
-  }).index("by_status", ["status"]),
+  })
+    .index("by_status", ["status"])
+    .index("by_puzzle", ["puzzleId"]),
 
   customGames: defineTable({
     ownerId: v.id("profiles"),
@@ -67,6 +71,10 @@ export default defineSchema({
 
   rooms: defineTable({
     hostId: v.id("profiles"),
+    /** Missing for question decks. Jigsaws keep their own state in `puzzles`. */
+    game: v.optional(v.literal("puzzle")),
+    /** A game for one: no lobby, invites or call. */
+    solo: v.optional(v.boolean()),
     mode: v.union(v.literal("standard"), v.literal("custom")),
     categories: v.array(categoryId),
     customGameId: v.optional(v.id("customGames")),
@@ -115,6 +123,49 @@ export default defineSchema({
     /** Set when the host swipes past the card. */
     answeredAt: v.optional(v.number()),
   }).index("by_room_index", ["roomId", "index"]),
+
+  /** One per jigsaw room. Clients cut the photo themselves from the grid and seed. */
+  puzzles: defineTable({
+    roomId: v.id("rooms"),
+    ownerId: v.id("profiles"),
+    /** Missing once the photo has been deleted. */
+    imageId: v.optional(v.id("_storage")),
+    /** The photo is kept for an open report, but nobody can see it. */
+    imageHidden: v.optional(v.boolean()),
+    width: v.number(),
+    height: v.number(),
+    rows: v.number(),
+    cols: v.number(),
+    seed: v.number(),
+    pieceCount: v.number(),
+    /** Separate groups on the table. 1 means finished. */
+    groupsLeft: v.number(),
+  })
+    .index("by_room", ["roomId"])
+    .index("by_image", ["imageId"]),
+
+  /** Joined pieces that move as one. Starts with one row per piece. */
+  puzzleGroups: defineTable({
+    puzzleId: v.id("puzzles"),
+    pieces: v.array(v.number()),
+    /** Offset from where the pieces belong in the finished photo. */
+    dx: v.number(),
+    dy: v.number(),
+    z: v.number(),
+    heldBy: v.optional(v.id("profiles")),
+    heldUntil: v.optional(v.number()),
+  }).index("by_puzzle", ["puzzleId"]),
+
+  /** Where held groups are right now. Separate so a drag doesn't resend the whole table. */
+  puzzleDrags: defineTable({
+    puzzleId: v.id("puzzles"),
+    userId: v.id("profiles"),
+    groupId: v.id("puzzleGroups"),
+    dx: v.number(),
+    dy: v.number(),
+  })
+    .index("by_puzzle", ["puzzleId"])
+    .index("by_puzzle_user", ["puzzleId", "userId"]),
 
   messages: defineTable({
     roomId: v.id("rooms"),

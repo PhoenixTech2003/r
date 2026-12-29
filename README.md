@@ -1,6 +1,6 @@
 # R
 
-A relationship-building app: up to four people join a live video room and talk through AI-generated questions, one card at a time. The product spec is in `spec.html`, and the screen designs are on the design canvas linked from `docs/design.md`.
+R is a gaming platform for couples and groups. Up to four people can play relationship cards or solve a photo puzzle together over video. Jigsaw also supports solo play. The product spec is in `spec.html`, and the screen designs are on the design canvas linked from `docs/design.md`.
 
 ## Layout
 
