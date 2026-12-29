@@ -41,11 +41,11 @@ const appleStartupImages = IOS_SPLASH_SPECS.flatMap(({ file, w, h, r }) => [
 
 export const metadata: Metadata = {
   title: {
-    default: "R — Questions that bring you closer",
+    default: "R — Games for couples and groups",
     template: "%s — R",
   },
   description:
-    "Join a live video room with up to 3 friends or your partner and talk through AI-generated questions, one card at a time.",
+    "R is a gaming platform for couples and groups. Play relationship cards or solve a photo puzzle together over video.",
   applicationName: "R",
   manifest: "/manifest.webmanifest",
   icons: {

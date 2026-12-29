@@ -11,7 +11,7 @@ test.describe("Authentication and profile onboarding", () => {
 
     await page.goto("/", { waitUntil: "networkidle" });
     await expect(page).toHaveURL(/\/welcome$/);
-    await expect(page.getByRole("heading", { name: "Questions that bring you closer" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Games that bring you closer" })).toBeVisible();
 
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page).toHaveURL(/\/sign-up$/);

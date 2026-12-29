@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   PUZZLE_SIZES, applyDrop, boardSize, clampOffset, groupAt, outlinePolygon, pieceCell, pieceOutlines,
-  puzzleGrid, puzzleImageProblem, puzzleProgressLabel, scatterPieces, seededRandom, settleGroup, tableRect,
+  puzzleGrid, puzzleImageProblem, puzzleProgressLabel, puzzleSizeOptions, scatterPieces, seededRandom, settleGroup, tableRect,
 } from "../src/puzzle.ts";
 
 const spec = { width: 1600, height: 1200, rows: 3, cols: 4, seed: 7 };
@@ -19,6 +19,13 @@ test("grids stay close to the asked size with squarish pieces", () => {
     }
   }
   assert.deepEqual(puzzleGrid(48, 4000, 3000), { rows: 6, cols: 8 });
+});
+
+test("size options keep their targets while labels follow the selected photo", () => {
+  assert.deepEqual(puzzleSizeOptions(null).map((o) => o.label), ["12", "24", "48", "96"]);
+  const options = puzzleSizeOptions({ width: 512, height: 512 });
+  assert.deepEqual(options.map((o) => o.value), PUZZLE_SIZES);
+  assert.deepEqual(options.map((o) => o.label), ["12", "25", "49", "100"]);
 });
 
 test("the same seed cuts the same pieces, and they tile the photo exactly", () => {

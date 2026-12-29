@@ -1,19 +1,17 @@
 "use client";
 
-import { DEFAULT_PUZZLE_SIZE, PUZZLE_SIZES, puzzleGrid, puzzleProgressLabel, type PuzzleSize } from "@r/shared";
+import { DEFAULT_PUZZLE_SIZE, MAX_ROOM_MEMBERS, puzzleProgressLabel, puzzleSizeOptions, type PuzzleSize } from "@r/shared";
 import { useMutation, useQuery } from "convex/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
+import { Scene } from "@/components/category";
 import { showError } from "@/components/Dialog";
-import { GameTypePicker } from "@/components/GameTypePicker";
 import { Icon } from "@/components/Icon";
-import { Button, Loading, Screen, Section, Segmented, Spinner, Text, TopBar } from "@/components/ui";
+import { Button, Loading, Screen, Segmented, Spinner, Text, TopBar } from "@/components/ui";
 import { api, type Id } from "@/lib/api";
 import { buildSearchParams } from "@/lib/gameParams";
 import { processPuzzlePhoto, uploadImageBlob, type ProcessedPhoto } from "@/lib/upload";
 import { useColors } from "@/theme/ThemeProvider";
-
-const SIZE_NAMES: Record<PuzzleSize, string> = { 12: "Quick", 24: "Easy", 48: "Medium", 96: "Hard" };
 
 function NewPuzzleContent() {
   const c = useColors();
@@ -79,15 +77,10 @@ function NewPuzzleContent() {
     }
   };
 
-  const grid = photo ? puzzleGrid(size, photo.width, photo.height) : null;
-
   return (
     <Screen wide>
-      <TopBar title="New game" onBack={() => router.back()} />
-      <div className="lg:mx-auto lg:w-full lg:max-w-md">
-        <GameTypePicker value="puzzle" invite={invite} />
-      </div>
-      <div className="flex flex-1 flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-10">
+      <TopBar title="Jigsaw puzzle" onBack={() => router.back()} />
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:gap-6">
         <input
           ref={inputRef}
           type="file"
@@ -100,26 +93,33 @@ function NewPuzzleContent() {
           type="button"
           aria-label={photo ? "Change photo" : "Choose a photo"}
           onClick={() => inputRef.current?.click()}
-          className="flex h-64 w-full cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-3xl transition-opacity active:opacity-85 lg:h-[26rem]"
-          style={{ backgroundColor: c.surface, border: photo ? "none" : `2px dashed ${c.accent}` }}
+          disabled={preparing || busy}
+          className="relative flex h-[clamp(10rem,28dvh,16rem)] w-full cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-3xl transition-opacity active:opacity-85 lg:h-auto lg:min-h-80"
+          style={{ backgroundColor: c.surface }}
         >
           {preparing ? (
             <Spinner color={c.text} size={26} />
-          ) : photo ? (
-            <img src={photo.previewUrl} alt="Your puzzle photo" className="h-full w-full object-contain" />
           ) : (
             <>
-              <Icon name="camera" size={30} color={c.text} />
-              <Text variant="bodyStrong">Choose a photo</Text>
-              <Text variant="small" soft>
-                It gets cut into pieces for you to put back together.
-              </Text>
+              {photo ? (
+                <img src={photo.previewUrl} alt="Your puzzle photo" className="h-[calc(100%-5rem)] w-full object-contain" />
+              ) : (
+                <Scene id="jigsaw" height="56%" />
+              )}
+              <span
+                className="flex h-11 items-center gap-2 rounded-full px-5"
+                style={{ backgroundColor: c.card }}
+              >
+                <Icon name="camera" size={20} color={c.text} />
+                <Text variant="smallStrong">{photo ? "Change photo" : "Choose a photo"}</Text>
+              </span>
             </>
           )}
         </button>
 
-        <div className="flex flex-1 flex-col gap-5">
-          <Section title="Who’s playing?">
+        <div className="flex flex-col gap-5 rounded-3xl p-4 lg:gap-7 lg:p-7" style={{ backgroundColor: c.card }}>
+          <section className="flex flex-col gap-2">
+            <Text variant="bodyStrong" as="h2">Who’s playing?</Text>
             <Segmented
               value={players}
               onChange={setPlayers}
@@ -130,32 +130,24 @@ function NewPuzzleContent() {
             />
             <Text variant="small" soft>
               {players === "solo"
-                ? "No call, no rush. Leave whenever you like and pick it up later."
-                : "Up to 4 of you share one table on a call, and see each other’s moves live."}
+                ? "Your progress saves automatically."
+                : `Solve together on a call with up to ${MAX_ROOM_MEMBERS - 1} friends.`}
             </Text>
-          </Section>
-
-          <Section title="How many pieces?">
+          </section>
+          <section className="flex flex-col gap-2">
+            <Text variant="bodyStrong" as="h2">How many pieces?</Text>
             <Segmented
-              value={String(size)}
-              onChange={(v) => setSize(PUZZLE_SIZES.find((n) => String(n) === v) ?? DEFAULT_PUZZLE_SIZE)}
-              options={PUZZLE_SIZES.map((n) => ({ value: String(n), label: String(n) }))}
+              value={size}
+              onChange={setSize}
+              options={puzzleSizeOptions(photo)}
             />
-            <Text variant="small" soft>
-              {SIZE_NAMES[size]}
-              {grid ? `. Your photo makes ${grid.rows * grid.cols} pieces, ${grid.cols} across and ${grid.rows} down.` : "."}
-            </Text>
-          </Section>
-
-          <div className="mt-auto pb-2">
-            <Button
-              title={players === "solo" ? "Start puzzle" : "Choose who to invite"}
-              className="w-full"
-              disabled={!photo || preparing}
-              loading={busy}
-              onPress={() => void next()}
-            />
-          </div>
+          </section>
+          <Button
+            title={players === "solo" ? "Start puzzle" : "Choose who to invite"}
+            disabled={!photo || preparing}
+            loading={busy}
+            onPress={() => void next()}
+          />
         </div>
 
         {unfinished?.length ? (

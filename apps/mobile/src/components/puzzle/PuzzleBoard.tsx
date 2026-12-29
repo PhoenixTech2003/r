@@ -23,7 +23,7 @@ import {
 } from "@shopify/react-native-skia";
 import { Image } from "expo-image";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, View, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { makeMutable, useDerivedValue, useReducedMotion, withTiming, type SharedValue } from "react-native-reanimated";
 import { showError } from "@/components/Dialog";
@@ -58,7 +58,7 @@ export function PuzzleBoard({ puzzle, style, ...rest }: Props) {
   // photo would reset the table in the middle of a game. Only retrying takes a new one.
   const [source, setSource] = useState({ url: puzzle.imageUrl, attempt: 0 });
   return (
-    <View style={[{ borderRadius: 22, overflow: "hidden" }, style]}>
+    <View style={[{ gap: 8 }, style]}>
       {source.url ? (
         <PhotoLoader
           key={source.attempt}
@@ -211,6 +211,7 @@ function createTable(spec: PuzzleSpec, first: Live, onLift: (groupId: string | n
   };
   const zoomAt = (by: number, x: number, y: number) => {
     const scale = Math.min(fitScale() * MAX_ZOOM, Math.max(fitScale(), view.scale * by));
+    if (scale === fitScale()) return fit();
     const real = scale / view.scale;
     view = { scale, x: x - (x - view.x) * real, y: y - (y - view.y) * real };
     fitted = false;
@@ -354,7 +355,11 @@ function Table({ puzzle, url, image, groups, drags, solo, meId, grab, drag, drop
     .minDistance(0)
     .onBegin((e) => table.pickUp(e.x, e.y))
     .onUpdate((e) => table.move(e.x, e.y))
-    .onFinalize(() => table.putDown());
+    .onFinalize((e, success) => {
+      // A quick drag can end between move events. Use the release point unless cancelled.
+      if (success) table.move(e.x, e.y);
+      table.putDown();
+    });
   const pinch = Gesture.Pinch()
     .runOnJS(true)
     .onStart((e) => table.pinchStart(e.scale, e.focalX, e.focalY))
@@ -367,52 +372,59 @@ function Table({ puzzle, url, image, groups, drags, solo, meId, grab, drag, drop
 
   return (
     <>
-      <GestureDetector gesture={Gesture.Simultaneous(pan, pinch)}>
-        <View
-          style={{ flex: 1 }}
-          accessible
-          accessibilityRole="image"
-          accessibilityLabel={`Jigsaw puzzle. ${puzzleProgressLabel(puzzle.pieceCount, groups.length)}.`}
-          onLayout={(e) => table.resize(e.nativeEvent.layout.width, e.nativeEvent.layout.height)}
-        >
-          <Canvas style={{ flex: 1 }} pointerEvents="none">
-            <SkiaGroup transform={viewTransform}>
-              <RoundedRect {...table.table} r={24} color={c.surface} />
-              {drawn.map(({ piece, holder }) => (
-                <Piece
-                  key={piece}
-                  path={table.paths[piece]!}
-                  spot={table.spots[piece]!}
-                  image={image}
-                  width={table.board.width}
-                  height={table.board.height}
-                  holder={holder}
-                />
-              ))}
-            </SkiaGroup>
-          </Canvas>
-        </View>
-      </GestureDetector>
-      {peek ? (
-        <Image
-          source={{ uri: url }}
-          contentFit="contain"
-          contentPosition="top left"
-          accessibilityLabel="The finished picture"
-          pointerEvents="none"
-          style={{ position: "absolute", top: 12, left: 12, width: "50%", aspectRatio: puzzle.width / puzzle.height }}
-        />
-      ) : null}
-      <View style={{ position: "absolute", right: 12, bottom: 12, flexDirection: "row", gap: 8 }}>
-        <IconButton
-          name={peek ? "eyeOff" : "eye"}
-          label={peek ? "Hide the finished picture" : "Show the finished picture"}
-          bg={c.card}
+      <View style={{ flex: 1, borderRadius: 22, overflow: "hidden" }}>
+        <GestureDetector gesture={Gesture.Simultaneous(pan, pinch)}>
+          <View
+            style={{ flex: 1 }}
+            accessible={!peek}
+            accessibilityRole="image"
+            accessibilityLabel={`Jigsaw puzzle. ${puzzleProgressLabel(puzzle.pieceCount, groups.length)}.`}
+            onLayout={(e) => table.resize(e.nativeEvent.layout.width, e.nativeEvent.layout.height)}
+          >
+            <Canvas style={{ flex: 1 }} pointerEvents="none">
+              <SkiaGroup transform={viewTransform}>
+                <RoundedRect {...table.table} r={24} color={c.surface} />
+                {drawn.map(({ piece, holder }) => (
+                  <Piece
+                    key={piece}
+                    path={table.paths[piece]!}
+                    spot={table.spots[piece]!}
+                    image={image}
+                    width={table.board.width}
+                    height={table.board.height}
+                    holder={holder}
+                  />
+                ))}
+              </SkiaGroup>
+            </Canvas>
+          </View>
+        </GestureDetector>
+        {peek ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Return to puzzle"
+            onPress={() => setPeek(false)}
+            style={{ position: "absolute", inset: 0, backgroundColor: c.bg }}
+          >
+            <Image source={{ uri: url }} contentFit="contain" accessibilityLabel="The finished picture" style={{ flex: 1 }} />
+          </Pressable>
+        ) : null}
+      </View>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+        <Button
+          small
+          kind={peek ? "primary" : "secondary"}
+          icon={peek ? "back" : "eye"}
+          title={peek ? "Back to puzzle" : "View photo"}
           onPress={() => setPeek((p) => !p)}
         />
-        <IconButton name="minus" label="Zoom out" bg={c.card} onPress={() => table.zoom(1 / 1.4)} />
-        <IconButton name="plus" label="Zoom in" bg={c.card} onPress={() => table.zoom(1.4)} />
-        <IconButton name="fit" label="Show the whole table" bg={c.card} onPress={table.fit} />
+        {!peek ? (
+          <View style={{ flexDirection: "row", gap: 4 }}>
+            <IconButton name="minus" label="Zoom out" onPress={() => table.zoom(1 / 1.4)} />
+            <IconButton name="plus" label="Zoom in" onPress={() => table.zoom(1.4)} />
+            <IconButton name="fit" label="Show the whole table" onPress={table.fit} />
+          </View>
+        ) : null}
       </View>
     </>
   );

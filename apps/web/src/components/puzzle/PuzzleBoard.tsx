@@ -74,7 +74,7 @@ function useImage(url: string | null) {
 export function PuzzleBoard({ puzzle, className = "", ...rest }: Props) {
   const { image, failed, retry } = useImage(puzzle.imageUrl);
   return (
-    <div className={`relative min-h-0 overflow-hidden rounded-[22px] ${className}`}>
+    <div className={`flex min-h-0 flex-col gap-2 ${className}`}>
       {image ? (
         <Table puzzle={puzzle} image={image} {...rest} />
       ) : (
@@ -194,6 +194,7 @@ function Table({
     };
     const zoomAt = (by: number, x: number, y: number) => {
       const scale = Math.min(fitScale() * MAX_ZOOM, Math.max(fitScale(), view.scale * by));
+      if (scale === fitScale()) return fit();
       const real = scale / view.scale;
       view = { scale, x: x - (x - view.x) * real, y: y - (y - view.y) * real };
       fitted = false;
@@ -411,7 +412,9 @@ function Table({
       wake();
     };
     const onUp = (e: PointerEvent) => {
-      if (!pointers.delete(e.pointerId)) return;
+      if (!pointers.has(e.pointerId)) return;
+      if (held && e.type === "pointerup") onMove(e);
+      pointers.delete(e.pointerId);
       putDown();
       canvas.style.cursor = "default";
     };
@@ -446,29 +449,41 @@ function Table({
 
   return (
     <>
-      <canvas
-        ref={canvasRef}
-        role="img"
-        aria-label={`Jigsaw puzzle. ${puzzleProgressLabel(puzzle.pieceCount, groups.length)}.`}
-        className="absolute inset-0 h-full w-full touch-none select-none"
-      />
-      {peek ? (
-        <img
-          src={image.src}
-          alt="The finished picture"
-          className="pointer-events-none absolute top-3 left-3 max-h-[45%] max-w-[45%] rounded-xl shadow-2xl"
+      <div className="relative min-h-0 flex-1 overflow-hidden rounded-[22px]">
+        <canvas
+          ref={canvasRef}
+          role="img"
+          aria-hidden={peek}
+          aria-label={`Jigsaw puzzle. ${puzzleProgressLabel(puzzle.pieceCount, groups.length)}.`}
+          className="absolute inset-0 h-full w-full touch-none select-none"
         />
-      ) : null}
-      <div className="absolute right-3 bottom-3 flex gap-2">
-        <IconButton
-          name={peek ? "eyeOff" : "eye"}
-          label={peek ? "Hide the finished picture" : "Show the finished picture"}
-          bg={c.card}
+        {peek ? (
+          <button
+            type="button"
+            className="absolute inset-0 cursor-pointer"
+            style={{ backgroundColor: c.bg }}
+            aria-label="Return to puzzle"
+            onClick={() => setPeek(false)}
+          >
+            <img src={image.src} alt="The finished picture" className="h-full w-full object-contain" />
+          </button>
+        ) : null}
+      </div>
+      <div className="flex shrink-0 items-center justify-between gap-2">
+        <Button
+          small
+          kind={peek ? "primary" : "secondary"}
+          icon={peek ? "back" : "eye"}
+          title={peek ? "Back to puzzle" : "View photo"}
           onPress={() => setPeek((p) => !p)}
         />
-        <IconButton name="minus" label="Zoom out" bg={c.card} onPress={() => controls.current?.zoom(1 / 1.4)} />
-        <IconButton name="plus" label="Zoom in" bg={c.card} onPress={() => controls.current?.zoom(1.4)} />
-        <IconButton name="fit" label="Show the whole table" bg={c.card} onPress={() => controls.current?.fit()} />
+        {!peek ? (
+          <div className="flex gap-1">
+            <IconButton name="minus" label="Zoom out" onPress={() => controls.current?.zoom(1 / 1.4)} />
+            <IconButton name="plus" label="Zoom in" onPress={() => controls.current?.zoom(1.4)} />
+            <IconButton name="fit" label="Show the whole table" onPress={() => controls.current?.fit()} />
+          </div>
+        ) : null}
       </div>
     </>
   );

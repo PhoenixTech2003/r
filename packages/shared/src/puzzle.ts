@@ -81,6 +81,14 @@ export function puzzleGrid(target: number, width: number, height: number) {
   return best;
 }
 
+/** Keep the requested size as the API value, but show the actual cut after picking a photo. */
+export function puzzleSizeOptions(photo: { width: number; height: number } | null) {
+  return PUZZLE_SIZES.map((size) => {
+    const grid = photo && puzzleGrid(size, photo.width, photo.height);
+    return { value: size, label: String(grid ? grid.rows * grid.cols : size) };
+  });
+}
+
 export function boardSize(spec: PuzzleSpec) {
   const scale = BOARD_LONG_SIDE / Math.max(spec.width, spec.height);
   const width = spec.width * scale;

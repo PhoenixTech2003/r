@@ -131,7 +131,7 @@ export default function HomePage() {
                   Start a game
                 </Text>
                 <Text variant="small" className="lg:max-w-xs lg:text-lg" color={c.onFeature} style={{ opacity: 0.85 }}>
-                  Talk through a deck of questions or piece together a photo, with friends or on your own.
+                  Play with your partner, gather your friends or unwind with a solo puzzle.
                 </Text>
               </div>
               <div className="h-[100px] w-[150px] shrink-0 lg:absolute lg:inset-y-0 lg:right-[3%] lg:h-auto lg:w-[40%]">
@@ -264,7 +264,7 @@ export default function HomePage() {
               <EmptyState
                 scene="deck"
                 title="No games yet"
-                body="Every game you finish lands here, with the questions you talked through."
+                body="Come back here to revisit your games and see who played."
                 cta={{ label: "Start your first game", onPress: () => router.push("/new-game") }}
               />
             ) : null}

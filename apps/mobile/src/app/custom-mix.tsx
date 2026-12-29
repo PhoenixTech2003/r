@@ -43,7 +43,7 @@ export default function CustomMix() {
 
   return (
     <Screen>
-      <TopBar title="New game" onBack={() => router.back()} />
+      <TopBar title="Relationship cards" onBack={() => router.back()} />
       <GameTypePicker value="custom" invite={invite} />
       <ScrollView contentContainerStyle={{ gap: 16, paddingBottom: 8 }} keyboardShouldPersistTaps="handled">
         {saved === undefined ? (

@@ -1,4 +1,5 @@
 export * from "./categories";
+export * from "./games";
 export * from "./icons";
 export * from "./illustrations";
 export * from "./puzzle";

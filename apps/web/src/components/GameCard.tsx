@@ -15,7 +15,7 @@ type Game = {
   endedAt: number;
 };
 
-/** A finished game, drawn like one of its question cards. */
+/** A finished game on the recent games rail. */
 export function GameCard({ game, onPress }: { game: Game; onPress: () => void }) {
   const first = game.categories[0] ?? "fun";
   const { color, ink } = CATEGORIES[first];
@@ -31,7 +31,7 @@ export function GameCard({ game, onPress }: { game: Game; onPress: () => void })
       style={{ backgroundColor: color }}
     >
       <div className="relative h-24 px-2 pt-2 lg:h-32">
-        <Scene id={first} height="100%" />
+        <Scene id={game.puzzle ? "jigsaw" : first} height="100%" />
         <span
           className="absolute top-2.5 left-3 rounded-[10px] px-2 py-0.5 text-[12px] font-semibold"
           style={{ backgroundColor: "rgba(255,255,255,0.55)", color: ink }}

@@ -39,6 +39,7 @@ test.describe("Core app flows: Home, Friends, Alerts, New Game, and Settings", (
     await attachMockBackend(page, state);
 
     await page.goto("/new-game");
+    await page.getByRole("link", { name: /Relationship cards/ }).click();
     await page.getByRole("button", { name: /Fun & Random/i }).click();
     await page.getByRole("button", { name: "Next" }).click();
 
@@ -100,4 +101,22 @@ test.describe("Core app flows: Home, Friends, Alerts, New Game, and Settings", (
     await page.getByRole("button", { name: "Got it" }).click();
     await expect(page.getByText("Install R on iPhone & iPad")).toBeHidden();
   });
+});
+
+test("New game opens a library with separate setups on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await attachMockBackend(page, createDefaultMockState());
+  await page.goto("/home");
+  await page.getByRole("button", { name: "New game" }).click();
+  const cards = page.getByRole("link", { name: /Relationship cards/ });
+  const puzzle = page.getByRole("link", { name: /Jigsaw puzzle/ });
+  await expect(cards).toBeVisible();
+  await expect(puzzle).toBeVisible();
+  await cards.click();
+  await page.getByRole("button", { name: "Custom mix" }).click();
+  await expect(page).toHaveURL(/\/custom-mix/);
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await puzzle.click();
+  await expect(page.getByRole("button", { name: "Choose a photo" })).toBeVisible();
+  await expect(page.getByText("Custom mix")).toHaveCount(0);
 });

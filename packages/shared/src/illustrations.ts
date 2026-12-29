@@ -85,3 +85,23 @@ export const DECK = svg(
     person({ x: 52, skin: "#8D5524", shirt: "#D6455F", hair: "short", arm: "M12 -70 L26 -60 L40 -58", hand: [40, -58] }) +
     person({ x: 188, flip: true, skin: "#E0AC69", shirt: "#B7A3DD", hair: "long", arm: "M12 -70 L22 -78 L28 -94", hand: [28, -94] }),
 );
+
+/** A landscape with its last piece lifted out. Safe to show before joining a room. */
+export const JIGSAW = svg(`
+  <ellipse cx="117" cy="139" rx="86" ry="6" fill="#4A1024" opacity=".14"/>
+  ${sparkle(23, 57, 9, "#D6455F")}${sparkle(211, 101, 10, "#F2C46D")}${sparkle(198, 118, 5, "#D6455F")}
+  <g transform="rotate(-6 107 82)" stroke="#4A1024" stroke-width="3" stroke-linejoin="round">
+    <path fill="#8FA8D8" d="M42 80V39Q42 31 50 31H109V49C109 55 95 45 95 57S109 59 109 65V80Z"/>
+    <path fill="#fff" stroke="none" d="M51 60Q51 53 58 53C60 39 78 40 80 52Q89 52 89 60Z"/>
+    <path fill="#B7A3DD" d="M42 80H66C73 80 62 66 75 66S77 80 84 80H109V96C109 104 123 92 123 105S109 106 109 114V130H50Q42 130 42 122Z"/>
+    <path fill="#F2C46D" d="M109 80H133C140 80 129 94 142 94S144 80 151 80H176V122Q176 130 168 130H109V114C109 106 123 118 123 105S109 104 109 96Z"/>
+    <path fill="#E8707F" stroke="none" d="M44 115L70 91L108 121V128H50Q44 128 44 122Z"/>
+    <path fill="#7A1734" stroke="none" d="M124 128L160 94L174 107V122Q174 128 168 128Z"/>
+    <path fill="#4A1024" stroke="none" d="M45 125L62 109L86 128H50Q46 128 45 125Z"/>
+  </g>
+  <g transform="translate(144 14) rotate(13 33 25)">
+    <path fill="#8FA8D8" stroke="#4A1024" stroke-width="3" stroke-linejoin="round"
+      d="M0 0H59Q67 0 67 8V49H42C35 49 46 63 33 63S31 49 24 49H0V34C0 28 -14 38 -14 26S0 24 0 18Z"/>
+    <circle cx="38" cy="24" r="13" fill="#F2C46D"/>
+  </g>
+`);

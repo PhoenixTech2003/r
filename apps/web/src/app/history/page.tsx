@@ -72,7 +72,7 @@ function GameRow({ game, onPress }: { game: Game; onPress: () => void }) {
         className="relative flex w-[104px] shrink-0 items-end justify-center pb-1.5"
         style={{ backgroundColor: cat.color }}
       >
-        <Scene id={first} width={104} height={74} />
+        <Scene id={game.puzzle ? "jigsaw" : first} width={104} height={74} />
         {game.categories.length > 1 ? (
           <div className="absolute top-2.5 left-2.5 flex gap-[3px]">
             {game.categories.slice(0, 4).map((id) => (
@@ -168,7 +168,7 @@ export default function HistoryPage() {
         <EmptyState
           scene="deck"
           title="No games yet"
-          body="Every game you finish lands here, with the questions you talked through."
+          body="Come back here to revisit your games and see who played."
           cta={{ label: "Start a game", onPress: () => router.push("/new-game") }}
         />
       ) : (

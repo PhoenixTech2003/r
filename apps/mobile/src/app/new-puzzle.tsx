@@ -1,19 +1,17 @@
-import { DEFAULT_PUZZLE_SIZE, PUZZLE_SIZES, puzzleGrid, puzzleProgressLabel, type PuzzleSize } from "@r/shared";
+import { DEFAULT_PUZZLE_SIZE, MAX_ROOM_MEMBERS, puzzleProgressLabel, puzzleSizeOptions, type PuzzleSize } from "@r/shared";
 import { useMutation, useQuery } from "convex/react";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { Scene } from "@/components/category";
 import { showError } from "@/components/Dialog";
-import { GameTypePicker } from "@/components/GameTypePicker";
 import { Icon } from "@/components/Icon";
-import { Button, Screen, Section, Segmented, Text, TopBar } from "@/components/ui";
+import { Button, Screen, Segmented, Text, TopBar } from "@/components/ui";
 import { api, type Id } from "@/lib/api";
 import { preparePuzzlePhoto, uploadPuzzlePhoto, type PuzzlePhoto } from "@/lib/puzzlePhoto";
 import { useColors } from "@/theme/ThemeProvider";
-
-const SIZE_NAMES: Record<PuzzleSize, string> = { 12: "Quick", 24: "Easy", 48: "Medium", 96: "Hard" };
 
 export default function NewPuzzle() {
   const c = useColors();
@@ -45,7 +43,7 @@ export default function NewPuzzle() {
   };
 
   const next = async () => {
-    if (!photo) return;
+    if (!photo || busy) return;
     setBusy(true);
     try {
       let imageId = uploaded?.photo === photo ? uploaded.imageId : null;
@@ -77,74 +75,72 @@ export default function NewPuzzle() {
     }
   };
 
-  const grid = photo ? puzzleGrid(size, photo.width, photo.height) : null;
-
   return (
     <Screen>
-      <TopBar title="New game" onBack={() => router.back()} />
-      <GameTypePicker value="puzzle" invite={invite} />
+      <TopBar title="Jigsaw puzzle" onBack={() => router.back()} />
       <ScrollView contentContainerStyle={{ gap: 16, paddingBottom: 8 }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={photo ? "Change photo" : "Choose a photo"}
+          disabled={preparing || busy}
           onPress={choose}
           style={({ pressed }) => ({
-            height: 230,
+            height: 200,
             borderRadius: 24,
             overflow: "hidden",
             backgroundColor: c.surface,
-            borderWidth: picked ? 0 : 2,
-            borderStyle: "dashed",
-            borderColor: c.accent,
             alignItems: "center",
             justifyContent: "center",
-            gap: 6,
-            padding: picked ? 0 : 20,
+            gap: 12,
             opacity: pressed ? 0.85 : 1,
           })}
         >
           {preparing ? (
             <ActivityIndicator color={c.text} accessibilityLabel="Preparing your photo" />
-          ) : picked ? (
-            <Image source={{ uri: picked.uri }} contentFit="contain" style={{ width: "100%", height: "100%" }} />
           ) : (
             <>
-              <Icon name="camera" size={30} color={c.text} />
-              <Text variant="bodyStrong">Choose a photo</Text>
-              <Text variant="small" soft style={{ textAlign: "center" }}>
-                It gets cut into pieces for you to put back together.
-              </Text>
+              {picked ? (
+                <Image source={{ uri: picked.uri }} contentFit="contain" style={{ width: "100%", height: 120 }} />
+              ) : (
+                <Scene id="jigsaw" width={180} height={112} />
+              )}
+              <View style={{
+                flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: c.card,
+                borderRadius: 22, height: 44, paddingHorizontal: 20,
+              }}>
+                <Icon name="camera" size={20} color={c.text} />
+                <Text variant="smallStrong">{picked ? "Change photo" : "Choose a photo"}</Text>
+              </View>
             </>
           )}
         </Pressable>
 
-        <Section title="Who’s playing?">
-          <Segmented
-            value={players}
-            onChange={setPlayers}
-            options={[
-              { value: "solo", label: "Just me" },
-              { value: "friends", label: "With friends" },
-            ]}
-          />
-          <Text variant="small" soft>
-            {players === "solo"
-              ? "No call, no rush. Leave whenever you like and pick it up later."
-              : "Up to 4 of you share one table on a call, and see each other’s moves live."}
-          </Text>
-        </Section>
-
-        <Section title="How many pieces?">
-          <Segmented
-            value={String(size)}
-            onChange={(v) => setSize(PUZZLE_SIZES.find((n) => String(n) === v) ?? DEFAULT_PUZZLE_SIZE)}
-            options={PUZZLE_SIZES.map((n) => ({ value: String(n), label: String(n) }))}
-          />
-          <Text variant="small" soft>
-            {SIZE_NAMES[size]}
-            {grid ? `. Your photo makes ${grid.rows * grid.cols} pieces, ${grid.cols} across and ${grid.rows} down.` : "."}
-          </Text>
-        </Section>
+        <View style={{ backgroundColor: c.card, borderRadius: 24, padding: 16, gap: 20 }}>
+          <View style={{ gap: 8 }}>
+            <Text variant="bodyStrong">Who’s playing?</Text>
+            <Segmented
+              value={players}
+              onChange={setPlayers}
+              options={[
+                { value: "solo", label: "Just me" },
+                { value: "friends", label: "With friends" },
+              ]}
+            />
+            <Text variant="small" soft>
+              {players === "solo"
+                ? "Your progress saves automatically."
+                : `Solve together on a call with up to ${MAX_ROOM_MEMBERS - 1} friends.`}
+            </Text>
+          </View>
+          <View style={{ gap: 8 }}>
+            <Text variant="bodyStrong">How many pieces?</Text>
+            <Segmented
+              value={size}
+              onChange={setSize}
+              options={puzzleSizeOptions(photo)}
+            />
+          </View>
+        </View>
 
         {unfinished?.length ? (
           <View style={{ gap: 10 }}>
